@@ -315,6 +315,32 @@ func (q *Queries) ListOperatorServiceAreas(ctx context.Context) ([]GeographyOper
 	return items, nil
 }
 
+const listPublicCities = `-- name: ListPublicCities :many
+SELECT id, country_code, name
+FROM geography.public_cities
+ORDER BY country_code, name COLLATE "C", id
+`
+
+func (q *Queries) ListPublicCities(ctx context.Context) ([]GeographyPublicCity, error) {
+	rows, err := q.db.Query(ctx, listPublicCities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GeographyPublicCity
+	for rows.Next() {
+		var i GeographyPublicCity
+		if err := rows.Scan(&i.ID, &i.CountryCode, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServiceAreaGeofences = `-- name: ListServiceAreaGeofences :one
 SELECT geography.list_service_area_geofences($1::uuid)::jsonb AS result
 `

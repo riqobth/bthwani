@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Run against the synthetic --staff-policy-demo profile. Publishes and restores
 // policy values, accepts and revokes a test invitation, and restores the estimate.
 const assert = require('node:assert/strict');
@@ -179,7 +180,7 @@ async function staffPerformance(storeId, credentials) {
     await op.getByRole('button', { name: 'سياسة دعوات الموظفين', exact: true }).click({ timeout: 30000 });
     await op.getByRole('button', { name: 'إنشاء إصدار سياسة' }).click({ timeout: 60000 });
     await accessibility(op, '.ant-form', true);
-    await op.screenshot({ path: '/tmp/bthwani-staff-operator.png', fullPage: true });
+    await op.screenshot({ path: screenshotPath('bthwani-staff-operator.png'), fullPage: true });
     const invitationInput = op.getByLabel(/أقصى مدة للدعوة بالثواني/);
     const nextSeconds = originalPolicy.maximumInvitationSeconds < 2592000
       ? originalPolicy.maximumInvitationSeconds + 60 : originalPolicy.maximumInvitationSeconds - 60;
@@ -200,7 +201,7 @@ async function staffPerformance(storeId, credentials) {
     const panel = mp.locator('[data-testid="merchant-staff-panel"]');
     const ownerBefore = ownerEffort();
     await accessibility(mp, '[data-testid="merchant-staff-panel"]');
-    await mp.screenshot({ path: '/tmp/bthwani-staff-owner-invite.png', fullPage: true });
+    await mp.screenshot({ path: screenshotPath('bthwani-staff-owner-invite.png'), fullPage: true });
     const issuedResponse = mp.waitForResponse(r => r.request().method() === 'POST' &&
       new URL(r.url()).pathname === invitationsUrl, { timeout: 30000 });
     await panel.getByRole('button', { name: 'إنشاء رمز الدعوة', exact: true }).click();
@@ -244,7 +245,7 @@ async function staffPerformance(storeId, credentials) {
     await accessibility(rp, '[data-testid="merchant-staff-workspace"]');
     const estimate = rp.locator('[data-testid="store-preparation-estimate"]');
     await estimate.getByLabel('وقت التجهيز بالدقائق').waitFor();
-    await rp.screenshot({ path: '/tmp/bthwani-staff-merchant.png', fullPage: true });
+    await rp.screenshot({ path: screenshotPath('bthwani-staff-merchant.png'), fullPage: true });
     const nextMinutes = originalEstimate.minutes === null ? 15 : originalEstimate.minutes + 1;
     await estimate.getByLabel('وقت التجهيز بالدقائق').fill(String(nextMinutes));
     await estimate.getByRole('button', { name: 'مراجعة تقدير التجهيز' }).click();

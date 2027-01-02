@@ -22,3 +22,19 @@ test('pending item removal is scoped to active orders and is omitted otherwise',
  }
  assert.throws(()=>parseOrder({...order,status:'completed',itemRemovalPending:true}),{status:503});
 });
+
+test('delivery rescheduling indicator rejects invalid and inactive orders',()=>{
+ for(const value of [true,false,null,'true']){
+  assert.throws(()=>parseOrder({...order,deliveryReschedulePending:value}),{status:503});
+ }
+});
+
+test('current delivery rescheduling indicator survives order validation',()=>{
+ const delivery={...order,handoverMethod:'delivery',deliverySource:'bthwani',
+  deliveryDestination:{serviceAreaId:1,cityName:'City',serviceAreaName:'Area',address:'Street',recipientName:'Customer'}};
+ assert.deepEqual(parseOrder({...delivery,deliveryReschedulePending:true}),{...delivery,deliveryReschedulePending:true});
+ for(const value of [false,null,'true']){
+  assert.throws(()=>parseOrder({...delivery,deliveryReschedulePending:value}),{status:503});
+ }
+ assert.throws(()=>parseOrder({...delivery,status:'completed',deliveryReschedulePending:true}),{status:503});
+});

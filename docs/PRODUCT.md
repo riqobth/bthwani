@@ -101,6 +101,57 @@ Use these canonical product terms consistently in requirements, UI copy/localiza
 
 Technical API client/consumer means software consuming a contract, not a Customer role. A direct link, marketplace discovery surface, logistics service, customer account section or Web/native target is not a separate application or actor. Rider and Customer Web are legacy application names, not new application names or role synonyms. Passenger transport and public Web pages are capabilities/surfaces of Customer. Evaluate its individual capabilities and assign each to the appropriate existing product domain and authorized surface. The Customer-facing functions belong inside Customer, on Web and mobile; Store management belongs in Merchant where applicable, and authorized platform administration belongs in Operator. Do not infer privileges or copy legacy routes/roles merely from names.
 
+### Shared Merchant experience for commerce and bookings
+
+Keep one Merchant account, application and Store management environment.
+Use the existing product vocabulary and shared section names. Store activity
+and explicit permissions determine which tools are available. Do not infer
+capabilities from a category name or create a separate role for each activity.
+
+Use one primary activity as the default for Store setup and Operator review.
+Shopping and delivery or Offers and Reservations determines the usual workflow.
+An authorized Merchant should be able to set up a booking-only Store without
+selecting an unrelated shopping category. Keep activity approval and readiness
+visible. Preserve access to existing orders and reservations when an activity
+is paused or its eligibility changes.
+
+Keep the ability to support both activities under the same identity for the
+uncommon Store that needs them. Make this an optional extension of the existing
+Store, with separate eligibility for each activity. Do not require every
+Merchant or Operator to complete additional steps for the combined case.
+The Operator reviews the primary activity in the existing Store workspace.
+
+Show Products and Inventory for enabled product sales and Offers and
+Reservations for approved bookings, subject to the user's Store grants.
+Keep Orders, Store Settings and Finance names consistent. Provide a clear
+way for the authorized Merchant to find new booking requests and act on them.
+Use shared controls where their behavior fits. Booking dates and capacity
+follow the reservation rules, including confirmation, cancellation and safe
+retry. Prevent overlapping confirmations from exceeding the capacity of the
+same bookable resource. If multiple offers share a resource, account for
+their shared capacity before enabling that arrangement.
+
+For discovery, support a main category and an optional child category for
+shopping and bookings. A parent opens all eligible results in its children.
+A child narrows the results to that type. Categories without children open
+results directly. Keep Product categories and Store merchandising sections
+distinct from business discovery categories. Customers can search directly
+without traversing the category levels.
+
+For the initial booking flow, use one offer per identified bookable resource.
+An exclusive chalet or photographer has capacity one for overlapping periods.
+An explicitly interchangeable pool may use a capacity greater than one within
+one offer. Do not sell the same resource through multiple offers until shared
+capacity across offers is supported. Recheck availability atomically on
+confirmation and allow adjacent periods.
+
+Verify a product-only Store and a booking-only Store as the primary journeys.
+Verify a Store with both activities as a separate optional case. Include staff
+access, changes to eligibility, concurrent
+confirmations, past dates, retries and historical readback. Booking requests
+remain separate from Store Orders and create no payment or ledger entry
+under the current approved booking flow.
+
 ## Four active application targets
 
 | Application | Technology and platforms | Responsibility |
@@ -148,7 +199,7 @@ under the existing publication rules.
   Updating a published Store's map location requires Operator approval; confirmed orders continue unaffected during review, and the approved location applies to subsequent discovery and orders.
   Closing a Store permanently stops new orders immediately and stays pending while returns, warranties or disputes remain open, preserving order and financial history.
 
-- An authorized Operator transfers Store ownership from Store Management after verifying the parties, recording their consent and reviewing outstanding obligations. Preserve the Store and its order and financial history. Update access for the new and former owner according to the transfer.
+- An authorized Operator changes Store ownership directly from Store Management by selecting the new owner's existing Merchant account and confirming the change once. The Operator verifies the parties' consent and reviews current outstanding obligations in the same screen. Do not add a Merchant-facing proposal or consent journey. Record the Operator, prior and new owner, reason, confirmation and obligations snapshot. Preserve the Store and its order and financial history, and update access for both owners with the transfer.
 
 - Merchant registration can reuse the same verified person identity previously admitted as Customer; separate role admission from Store creation, commercial consent and publication. Use appropriate classification, city, address/location, category/vertical and operating eligibility. Local scenarios may use synthetic stock, hours and approvals. Real publication must use the applicable verified information and authorization. Store classification, commercial type, taxonomy, merchandising sections and geographic serviceability have distinct meanings; do not overload one field or force unnecessary hierarchy.
 
@@ -536,6 +587,14 @@ preserve existing commitments.
 
 - BTHWANI policy selects the active pricing method for platform delivery. With the distance tariff, BTHWANI calculates the price. With Captain quotes, eligible Captains submit prices and the Customer selects an eligible quote. If no quote arrives, offer the distance tariff only where policy permits the fallback and ask the Customer to accept the price before proceeding.
 
+- A Captain has one approved active service at a time. Delivery and shopping
+  Captains use a verified motorcycle for Store deliveries, «وصل لي» and assisted shopping.
+  Passenger Captains may handle passenger rides only. Applicants select their
+  preferred service when joining, and Operations approves eligibility before
+  activation. Captains may request a change from their account. Operations
+  reviews the request after current work ends. Approval clears availability so
+  the Captain explicitly goes online for the new service. Existing accounts
+  without an approved service receive no new work until classified.
 - Three fulfillment modes for eligible Store orders: BTHWANI Captain, Store-affiliated Captain, Customer Pickup. Separate relationship, method, agreement, collector and Captain standing/membership. Support Captain dispatch, delivery routing and merchant delivery options; qualified invitation/membership, availability, offer expiry, race-safe assignment, Store-to-Captain custody, pickup verification, final delivery proof, reassignment/exception recovery and authorized location visibility. No second effective assignment or premature reassignment/release of a custody obligation. Evaluate opportunity maps, presence freshness, retention, aggregate demand and privacy at the current owners. Do not inherit old numerical defaults as live policy.
 
 - A Store may use BTHWANI Captains, its affiliated Captains or customer pickup where eligible. The Store manages its own Captains and their earnings under its agreement. BTHWANI manages its own delivery service and its actual system, payment, support and data obligations. A single complaint entry routes the case to the responsible party with scoped evidence and follow-up. Responsibility for a defect, delay, damage or failed delivery follows evidence, custody and agreed terms. A complaint alone does not authorize a deduction. Legal rights and obligations require independent review before activation.
@@ -636,7 +695,7 @@ the appropriate support path otherwise.
 
 - Passenger rides, point-to-point delivery, logistics and future services have independent business lifecycles; never force them into Stores, cart or commerce orders. Reuse permitted identity, finance, maps, dispatch, tracking, notifications and communications.
 
-- An authorized Operator can publish a versioned «وصل لي» policy covering allowed item types, size classes, maximum weight and return reasons. New requests capture the current policy and enforce its limits; returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration. If a «وصل لي» item violates the declared description or captured policy at pickup, the Captain may refuse pickup with a documented reason and no penalty, notifying the Customer and Support.
+- Keep the Customer «وصل لي» request short. Collect pickup and drop-off locations and pins, recipient, and a brief item description. Access notes are optional. Do not use the word «طرود» in Customer-facing «وصل لي» copy. Keep cargo classification, policy review, quoting and operational handling in the Operator order-management workflow. Before publishing a quote or assigning a Captain, an authorized Operator records the item type, approximate size and weight, and fragile status under the current versioned policy. The request captures that policy and handling snapshot when the Operator classifies it. Returns use the captured version. A policy without return reasons disallows returns. Replays preserve the original commitment, and unassigned Captains do not receive private item details. No operating limits are assumed without configuration. If an item violates the declared description or captured policy at pickup, the Captain may refuse pickup with a documented reason and no penalty, notifying the Customer and Support.
 - Support handling attributes (approximate weight, size class, fragile flag) in «وصل لي» to govern vehicle eligibility and pricing while keeping them hidden from unassigned Captains. Provide a one-tap pickup/drop-off swap that recalculates the quote and requires renewed confirmation before commitment.
 - Provide a unified Captain arrival-bell alert inside the app and via push when arrival is confirmed, with a quick Customer reply ("I am coming"), rate limits and quiet-hours respect.
 - Provide an interactive Captain document checklist by vehicle type (missing, under review, approved, rejected with reason) that preserves progress without requiring re-upload of approved items.
@@ -644,9 +703,10 @@ the appropriate support path otherwise.
 
 - For passenger rides, let the Customer correct pickup and destination, including manual map selection when location access is denied. Eligible Captains submit their fares and the Customer selects an offer. Show the selected class, accepted fare and conditions before commitment, and explain any change requiring consent. The platform governs eligibility and offer limits. The Customer may explicitly enable automatic acceptance within a chosen price ceiling and turn it off. Booking for another passenger separates booker, payer and passenger, and shares trip details securely with the passenger. A Customer account may hold an additional simultaneous ride booked for another passenger when passenger identity, tracking and payment consent remain separate. Passenger ratings and comments shown to Captains omit the passenger's name and phone number; authorized Support may inspect context when reviewing abuse reports. Offer optional alerts for significant route deviation or unusual stops, with a way to request help. An alert does not establish an incident. Keep the Captain's task view focused on authorized trip information and the next safe action. Captain onboarding should explain required evidence by vehicle and document type, preserve progress and identify missing items for review. These flows must respect the existing eligibility and privacy rules. The [Waslny audit](audits/REFERENCE-INVENTORY.ar.md#waslny) provides interaction evidence.
 
-- The Customer can use «وصل لي» to send items such as keys and documents between two locations. Require both map locations, with editable pins and access details. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
+- The Customer can use «وصل لي» to send items such as keys and documents between two locations. Require map locations and editable pins, with optional access notes. Keep the request concise and let order management complete cargo classification and pricing. Global shopping by request is a separate assisted purchase journey with product link, quantity and options, a reviewed itemized quote and customer acceptance before purchase. For local distribution of received global orders, the Operator manually selects an experienced Captain for multiple orders, with independent custody and delivery records for each. Ordinary nearby task offers remain a separate flow.
 
 - For assisted global shopping, if the product price falls before purchase, pass the saving to the Customer and show the revised itemized quote. If only part of the requested quantity is available, offer the available quantity with revised fees and require Customer acceptance before purchase. A rejected or expired revision creates no purchase. Lock the currency and final amount of an accepted quote and never charge later exchange-rate differences without fresh explicit consent. Once purchase evidence is recorded, ordinary cancellation stops and exceptions go to Support under the accepted quote terms. Damaged or mismatched global-shopping items are routed to Support with the order, purchase evidence and captured quote terms, with no automatic refund or deduction before review.
+- The owner approved two-stage collection for assisted shopping. Finance publishes the initial percentage for new quotes, initially 80%. The first payment covers at least the quoted product, international shipping and duties. Customers may pay the full total immediately. Collect the remainder after hub receipt and before grouping for local distribution. The accepted quote retains its amounts when the policy changes. An unpaid or uncertain payment cannot authorize purchase or dispatch. Cancellation before a confirmed or unresolved purchase returns collected wallet funds once. After confirmed delivery, Finance may transfer the fully collected amount to platform clearing against the individual custody evidence. Supplier disbursement and exceptions require their own approved reconciliation terms.
 
 ### Vehicles and safety
 
@@ -669,6 +729,27 @@ The owner approved a location mismatch warning with permission and a choice to c
 The Customer home page supports operational announcements, image-based promotional banners and an all-offers destination. Content management controls ordering, publication, expiry, appropriate targeting and safe destinations. Provide managed categories with images and a full category view. Keep Store classification, product categories and Store sections distinct. Store cards show the real logo, name, address, order availability, service methods, rating, favorite action and eligible offers. Show distance when reliable location is available with appropriate consent. Display service availability by area and time according to approved rules, independently of Store opening hours and browsing availability. Product cards identify the seller in multi-Store results and show the image, sale unit, price and cart action. Do not show stock quantities or stock-status labels to Customers. Show verified discounts and comparable unit prices where supported. The [owner decision](BTHWANI-PRODUCT-AUDIT.ar.md#قرار-المالك-بشأن-الصفحة-الرئيسية-وبطاقات-الاكتشاف) records the approved scope and priorities.
 
 Allow horizontal browsing of multiple announcements and promotional banners. Provide an independent image enlargement and close action. The banner body opens its approved Store or eligible campaign destination. The all-offers view lists promotional images and supports returning to the home page. Opening subscription details must never activate a subscription or charge the customer.
+
+After explicit owner activation, provide one service picker in Customer for
+Shopping and Delivery, Passenger Rides, Open Market and Bookable Offers.
+Shopping and Delivery is the first-install default. Keep the last service
+explicitly selected on that device and restore it on a later launch. A direct
+link or notification opens its requested destination without changing the saved
+preference. Preserve the cart, account, pending orders, rides, reservations and
+support access across service changes. Show only activated services. Keep
+«وصل لي», assisted global shopping and pickup reachable while their navigation
+placement is resolved. The selector is navigation and discovery state. It does
+not grant authorization or combine service transactions.
+
+Reuse the existing design system, discovery shell, content tools, media,
+categories, search and card patterns when their meaning fits. Each service keeps
+its own authoritative facts and actions. Product purchase cards retain Store
+Offer, price, sale unit and cart semantics. Personal listing cards use listing
+price, location and contact. Bookable cards use availability, period and
+reservation terms. Passenger rides keep their pickup, destination, fare and
+safety journey. A shared card or banner presentation does not merge those
+lifecycles. Content publication separates a banner's placement from its click
+destination and filters eligible content by placement before pagination.
 
 Customer discovery also supports short vertical videos (Reels). Customers swipe
 up or down between videos and can open the associated eligible Store, Product
@@ -726,6 +807,19 @@ apply to each journey.
 | Policy and administration | Operator exposes the responsible domain's policy, scope, version and effective time. The owning domain checks the current grant before applying the change. | Deny unauthorized changes, preserve historical commitments and show the reason and current effective rule. |
 | Content and appearance | Content and Appearance own their respective drafts, review, publication and restoration. Catalogue and Merchants retain their own media and Store facts. | Preserve the published version on failed review or publication. Keep previews isolated from live writes. |
 | Developer integrations | Developer owns scoped credentials and delivery diagnostics. Domain owners produce authorized events and enforce their own writes. | Respect revocation, retain event identity and reconcile retries without duplicate effects. |
+| System observability | Authorized Operators inspect system health, API latency and errors, database pressure and background processing over a selected period. Platform runtime owns diagnostic signals. | Show stale or unavailable measurements explicitly. Allow scoped drill-down without exposing customer data, secrets or raw SQL. |
+
+### System observability
+
+Provide a read-only system health workspace in Operator for authorized technical
+roles. Show request volume, failures and latency, database connection pressure
+and slow query aggregates, background work and dependency health. Let the
+Operator move from an affected time window to evidence of likely bottlenecks.
+Distinguish observed facts from hypotheses and show when collection is stale
+or unavailable. Integration credential and webhook management remains a separate
+journey. See [system observability ownership](ARCHITECTURE.md#system-observability)
+and the delivery work in [#112](https://github.com/riqobth/bthwani/issues/112).
+The workspace does not authorize production access or external telemetry export.
 
 Apply the [acceptance policy](DEVELOPMENT.md#work-and-acceptance) to the actual
 affected applications and contracts. Local synthetic scenarios may exercise
@@ -809,6 +903,7 @@ Cash collection, custody handover where applicable, and beneficiary settlement a
   The product decision audit concludes at 300 approved decisions; subsequent
   updates arise only from verified gaps discovered during live execution.
 - Versioned Store commercial agreements: commission or subscription as supported/approved, exact bases, fees, collector, mode, currency, effective dates, consent and Finance review separate from activation. Preserve historical terms and open rights. Use configurable example rates locally. Actual rates and changes require an approved agreement. Subscription is an entitlement to supported contracted services, not identity/publication/payment authority. Keep payment allocation (wallet, cash, eligible mixed/other tender) distinct from beneficiary allocation; no duplicate credit for Store-retained proceeds. Explicit commission receivable/remittance and reconciliation where applicable.
+- Bookable Offers and Reservations use the same commercial agreement models and administration as Stores, with one active model per agreement, commission, subscription or explicit exemption. The agreement identifies the covered activity. The current no-payment reservation request and confirmation create no fee or financial posting. Commercial activation, rates, commission basis and financial settlement require approved terms and Finance ownership.
 - Each Store has one active commercial model under the current decision, commission, subscription or explicit exemption. A hybrid requires a separate commercial decision. Distinguish permanent free access, a time-limited trial and zero commission. Show subscription services, limits, duration, renewal, cancellation, grace period and expiry effects. A paid transition requires explicit acceptance of the new terms.
 - Captain COD coverage is different from cash actually collected: verify eligible available coverage net of existing holds; atomically reserve the required cash exposure with assignment or reconcile the exact operation on unknown outcome. Store-affiliated Captains may receive cash orders under their Store's agreement without requiring BTHWANI COD coverage unless that agreement explicitly requires it. Retain custody, handover, shortage/overage and obligations until verified release/settlement. Learn from reference Ledger/FleetOps cash functionality and implement required behavior without double booking. Distinguish platform and Store-affiliated Captain proceeds and rights.
 - Customer and Captain funding, refunds, earnings, beneficiary settlement and authorized exceptional withdrawal require verified provider/owner evidence, exact original references, attributable review and reconciliation. Never treat payment initiation, provider timeout, mock, screenshot or missing acknowledgement as final success or failure. An identical operation cannot duplicate effects; conflicting final intent under the same operation identity fails. A mutable draft/hold identity can have explicit versioned commands, not overwritten committed history. Unknown cross-owner effects reconcile before retry, release, compensation or payout. Verify actual concurrency, interruption, restart and durable readback; compensation is a new authorized effect. No actual money, protected commercial terms, provider activation or spending without owner approval.
@@ -991,6 +1086,7 @@ the original request identity for an explicit retry after an uncertain write.
 ## Ease of completing tasks
 
 Across Customer, Merchant, Captain and Operator, prioritize the simplest safe path to the user's intended outcome. Reuse authorized context and saved preferences, prefill reliable values, present the next relevant action and avoid repeated entry or navigation. Let users inspect and correct suggestions and understand missing or uncertain information. Support keyboard, screen reader, Arabic/RTL and touch use. Preserve explicit confirmation for consequential changes to money, rights, privacy or commitments. Judge success by task completion, effort and errors as well as interaction count, including recovery paths.
+Design and verify each affected journey end to end, from entry and orientation through decisions, actions, completion, handoffs and recovery. Keep the next step clear, preserve context across authorized transitions and make progress, waiting, failure and return paths understandable. Reduce unnecessary steps while preserving consent, safety, user control and required confirmations.
 
 ## Operations, experience and intelligent features
 
@@ -1141,8 +1237,36 @@ and [architecture boundaries](ARCHITECTURE.md#unified-editing-and-simulation).
 
 Do not scaffold FieldMarketer apps or FieldMarketer referral, reward and payout infrastructure now. Keep its existing product requirements and research for post-stability prioritization. Ordinary promotion, invitation and finance functionality is evaluated independently of the deferred FieldMarketer application.
 
-- **Open classifieds marketplace (future):** real estate, vehicles, goods and services within the customer experience. Evaluate existing commerce assets and specialized alternatives; listings, publication/moderation, location, category attributes, inquiry/negotiation, expiry, abuse and optional paid promotion have different lifecycles from stock and checkout. Do not force classifieds into an incompatible inventory/order model.
+- **Open Market (owner-authorized for implementation in issue #107):** a lightweight personal classifieds experience within Customer, with Catalog-category discovery, city and price filters, reviewed publication, expiry, withdrawal, reporting and direct external contact. Sellers choose phone, SMS and/or WhatsApp. The matching external app opens with the seller's number when a buyer taps the method on an active approved listing detail. No in-app conversation inbox, checkout, item payment, delivery, bidding or paid promotion is included. Reuse compatible category identity, media and discovery presentation without making a personal ad a Store Product, SKU, stock position or Commerce Order. Public/commercial activation and any paid placement still require separate policy, compliance and Finance decisions.
+- **Bookable Offers and Reservations (owner-authorized for implementation in issue #108):** one reusable Customer reservation journey and activity-aware tools in the existing Merchant app. Reuse compatible Store, category, media, discovery and design components while `reservations` owns offer terms, availability, capacity and the reservation lifecycle. The Customer sends a no-payment request and the Merchant confirms or declines it. No deposit, full payment, fee or Finance record is created at request time. Finance must own a separately approved future financial contract. No additional Customer or Merchant app is introduced. Public/commercial activation remains gated by the applicable policy and operational decisions.
 - **Future capabilities:** discover and evaluate new opportunities beyond the above list. Do not scaffold speculative services or create an app for every customer activity. Shared identity, authorization, finance, maps, media, notifications and design should reuse proven owners where appropriate; separate responsibilities where necessary.
+
+## Business accounting and company administration
+
+Provide one lightweight private bookkeeping workspace for an authenticated
+Merchant. It presents receivables, payables, parties, invoices, receipts,
+payments, expenses, cash accounts and statements, with optional wage records.
+Allow opening balances, partial payments, corrections, sharing a selected
+document and recovery on a verified account. The Merchant controls the
+private book. Operator and Store grants do not confer access to it.
+
+Provide Company Administration in Operator with Internal Finance and Employees.
+Internal Finance uses the same accounting capability with separate ownership.
+Show company income, expenses, obligations, cash and period results with
+source references and completeness indicators. Platform Finance continues to
+own real money, custody, wallets, settlement and payout. Company reports
+reference eligible financial effects without counting them twice.
+
+Bound employee administration to employment records, departments, jobs,
+required documents and shifts. Authorized users can record agreed wages,
+period entitlements, advances and payments and see the remaining amount.
+Employment grants no identity or financial authority. Full statutory payroll,
+tax filing and automatic bank connections remain outside the initial scope.
+
+The [business accounting decisions](BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md)
+define the design boundaries. Verify the private book, recovery, company
+financial readback and staff permissions in the owning issues. Commercial,
+legal and production activation require separate authorization.
 
 ## Competitive outcomes and market validation
 

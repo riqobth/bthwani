@@ -11,8 +11,8 @@ import type {
  StoreCaptain,
  WalletBalance,
 } from '@bthwani/api-client';
-import { Banner, Body, Button, Stack } from '@bthwani/ui/components';
-import type { ReactNode } from 'react';
+import { Banner, Body, Button, Row, Stack } from '@bthwani/ui/components';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import type { AgreementFailure } from '../agreements/useMerchantFinance';
@@ -20,6 +20,7 @@ import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
 import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
 import { StoreSearchReadiness } from '../stores/publication/StoreSearchReadiness';
 import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
+import { StorePickupCommissionPanel } from '../agreements/StorePickupCommissionPanel';
 import { StoreDeliveryFundingPanel } from '../agreements/StoreDeliveryFundingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import type { CatalogStockRequest } from '../catalog/catalog-list';
@@ -31,6 +32,8 @@ import { OrdersPanel } from '../orders/OrdersPanel';
 import type { useMerchantOrders } from '../orders/useMerchantOrders';
 import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
+import { StoreEmployeesPanel } from '../employees/StoreEmployeesPanel';
+import { MerchantPrivateBookPanel } from '../accounting/MerchantPrivateBookPanel';
 import { AvailabilityRecovery } from '../stores/availability/AvailabilityRecovery';
 import type { BranchSave } from '../stores/locations/BranchesPanel';
 import { StoreSettingsPanel } from '../stores/settings/StoreSettingsPanel';
@@ -38,6 +41,7 @@ import type { useStoreAvailability } from '../stores/availability/useStoreAvaila
 import { MerchantOverview } from './MerchantOverview';
 import {StoreReviewsPanel} from '../stores/reviews/StoreReviewsPanel';
 import {StoreInquiryInbox} from './StoreInquiryInbox';
+import { MerchantReservationsPanel } from '../reservations/MerchantReservationsPanel';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import type { useStoreOrderSummary } from './useStoreOrderSummary';
 import type { WorkspaceSection } from './WorkspaceNavigation';
@@ -64,6 +68,10 @@ type Props = {
  session: Session;
  selected: Store;
  section: WorkspaceSection;
+ reservationEligible: boolean;
+ reservationEligibilityLoading: boolean;
+ shoppingEnabled: boolean;
+ pendingReservationCount?: number;
  inquiryRequest?:{id:number;revision:number};
  settingsSection: StoreSettingsSection;
  onChangeSettingsSection: (section: StoreSettingsSection) => void;
@@ -111,6 +119,10 @@ export function MerchantWorkspaceSections({
  session,
  selected,
  section,
+ reservationEligible,
+ reservationEligibilityLoading,
+ shoppingEnabled,
+ pendingReservationCount = 0,
  inquiryRequest,
  settingsSection,
  onChangeSettingsSection,
@@ -153,6 +165,10 @@ export function MerchantWorkspaceSections({
  onSetStoreCaptain,
 }: Props) {
  const scope = client.context(session);
+ const [showPublication, setShowPublication] = useState(false);
+ const [showOrderSupport, setShowOrderSupport] = useState(false);
+ const [showFinanceExtras, setShowFinanceExtras] = useState(false);
+ const [staffTab, setStaffTab] = useState<'permissions' | 'employees'>('permissions');
  const {availability, availabilityVerified, pendingAvailability} = availabilityOps;
  const {orders} = orderOps;
  async function openOverviewSettings(next:StoreSettingsSection) {
@@ -166,6 +182,9 @@ export function MerchantWorkspaceSections({
  }
  return (
   <>
+   {section === 'overview' && reservationEligibilityLoading ? (
+    <Body role="status" color="muted">جارٍ التحقق من أهلية الحجوزات لهذا المتجر…</Body>
+   ) : null}
    {workspaceIncomplete ? (
     <Banner tone="warning">
      <Stack gap="sm">
@@ -174,22 +193,14 @@ export function MerchantWorkspaceSections({
      </Stack>
     </Banner>
    ) : null}
-   {section === 'overview' && profile?.stage === 'published' ? (
-    <><StorePublicationStatus
-     client={client}
-     session={session}
-     storeId={selected.id}
-     onFinanceDenied={onClearAgreementAccess}
-     onOpenFinance={() => {
-      onSetSection('finance');
-     }}
-     onOpenSettings={()=>{
-      void openOverviewSettings('details');
-     }}
-    /><StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
-      onRepair={next=>{void openOverviewSettings(next)}}/></>
+   {section === 'overview' && !shoppingEnabled && reservationEligible ? (
+    <Stack gap="md">
+     <Body emphasis="strong">العروض والحجوزات</Body>
+     {pendingReservationCount > 0 ? <Body color="muted">{pendingReservationCount === 1 ? 'لديك طلب حجز جديد بانتظار المراجعة.' : `لديك ${pendingReservationCount} طلبات حجز جديدة بانتظار المراجعة.`}</Body> : null}
+     <Button onPress={()=>onSetSection('reservations')}>فتح العروض والحجوزات</Button>
+    </Stack>
    ) : null}
-   {section === 'overview' ? (
+   {section === 'overview' && shoppingEnabled ? (
     <MerchantOverview
      client={client}
      session={session}
@@ -223,7 +234,33 @@ export function MerchantWorkspaceSections({
       onSetSection('orders');
       void orderOps.refreshOrders(orderOps.orderFilter, [], false, id);
      }}
+     onNavigateSection={onSetSection}
     />
+   ) : null}
+   {section === 'overview' && profile?.stage === 'published' ? (
+    <Stack gap="sm">
+     <Row justifyContent="flex-start">
+      <Button compact variant="tonal" expanded={showPublication} onPress={()=>setShowPublication(v=>!v)}>
+       {showPublication?'إخفاء الفهرسة وجاهزية البحث':'المزيد: الفهرسة وجاهزية البحث'}
+      </Button>
+     </Row>
+     {showPublication?<>
+      <StorePublicationStatus
+       client={client}
+       session={session}
+       storeId={selected.id}
+       onFinanceDenied={onClearAgreementAccess}
+       onOpenFinance={() => {
+        onSetSection('finance');
+       }}
+       onOpenSettings={()=>{
+        void openOverviewSettings('details');
+       }}
+      />
+      <StoreSearchReadiness key={selected.id} client={client} storeId={selected.id}
+       onRepair={next=>{void openOverviewSettings(next)}}/>
+     </>:null}
+    </Stack>
    ) : null}
    <SectionContent active={section === 'store'}>
     <StoreSettingsPanel
@@ -290,7 +327,6 @@ export function MerchantWorkspaceSections({
    {section==='reviews'&&!logoutPending?<StoreReviewsPanel key={selected.id} client={client} session={session} storeId={selected.id} busy={busy}/>:null}
    {section==='inquiries'&&!logoutPending?<StoreInquiryInbox key={`${selected.id}:${inquiryRequest?.revision??0}`} initialThread={inquiryRequest?.id} client={client} session={session} storeId={selected.id} busy={busy}
     onOrder={id=>{onSetSection('orders');void orderOps.refreshOrders(orderOps.orderFilter,[],false,id)}}/>:null}
-   {section==='orders'&&!logoutPending?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
    <SectionContent active={section === 'orders'}>
     <Stack gap="lg">
      {orders ? (
@@ -329,6 +365,14 @@ export function MerchantWorkspaceSections({
        onRecordReturn={orderOps.recordReturn}
       />
      ) : null}
+     {section==='orders'&&!logoutPending?<Stack gap="sm">
+      <Row justifyContent="flex-start">
+       <Button compact variant="tonal" expanded={showOrderSupport} onPress={()=>setShowOrderSupport(v=>!v)}>
+        {showOrderSupport?'إخفاء دعم الطلبات':'المزيد: دعم الطلبات'}
+       </Button>
+      </Row>
+      {showOrderSupport?<StoreSupportPanel key={selected.id} client={client} session={session} storeId={selected.id} blocked={busy}/>:null}
+     </Stack>:null}
     </Stack>
    </SectionContent>
    <SectionContent active={section === 'promotions'}>
@@ -370,27 +414,60 @@ export function MerchantWorkspaceSections({
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
     >
-    {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
-     client={client} session={session} storeId={selected.id}
-    /> : null}
-    <StoreSubscriptionBillingPanel
-     key={`subscription-billing-${selected.id}`}
-     client={client}
-     session={session}
-     storeId={selected.id}
-     active={section === 'finance' && !logoutPending}
-    />
+    <Row justifyContent="flex-start">
+     <Button compact variant="tonal" expanded={showFinanceExtras} onPress={()=>setShowFinanceExtras(v=>!v)}>
+      {showFinanceExtras?'إخفاء الأدوات المالية الإضافية':'المزيد: العمولات، تمويل التوصيل، الاشتراكات، والدفتر الخاص'}
+     </Button>
+    </Row>
+    {showFinanceExtras?<>
+     {section === 'finance' && !logoutPending && scope ? <StorePickupCommissionPanel key={scope} client={client} session={session} scope={scope}/> : null}
+     {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
+      client={client} session={session} storeId={selected.id}
+     /> : null}
+     <StoreSubscriptionBillingPanel
+      key={`subscription-billing-${selected.id}`}
+      client={client}
+      session={session}
+      storeId={selected.id}
+      active={section === 'finance' && !logoutPending}
+     />
+     {scope ? <MerchantPrivateBookPanel
+      key={scope}
+      ownerKey={scope}
+      client={client}
+      session={session}
+      active={section === 'finance' && !logoutPending}
+     /> : null}
+    </>:null}
     </FinancePanel>
    </SectionContent>
    <SectionContent active={section === 'staff'}>
-    <StoreStaffPanel
+    <Row gap="xs">
+     <Button flex={1} compact selected={staffTab==='permissions'} variant={staffTab==='permissions'?'tonal':'secondary'} onPress={()=>setStaffTab('permissions')}>
+      صلاحيات لوحة المتجر
+     </Button>
+     <Button flex={1} compact selected={staffTab==='employees'} variant={staffTab==='employees'?'tonal':'secondary'} onPress={()=>setStaffTab('employees')}>
+      سجل الموظفين
+     </Button>
+    </Row>
+    {staffTab==='permissions'?<StoreStaffPanel
      key={`staff-${selected.id}`}
      active={section === 'staff' && !logoutPending}
      client={client}
      session={session}
      storeId={selected.id}
      disabled={busy}
-    />
+    />:<StoreEmployeesPanel
+     key={`employees-${selected.id}`}
+     active={section === 'staff' && !logoutPending}
+     client={client}
+     session={session}
+     storeId={selected.id}
+     disabled={busy}
+    />}
+   </SectionContent>
+   <SectionContent active={section === 'reservations' && reservationEligible}>
+    {reservationEligible && !logoutPending ? <MerchantReservationsPanel key={selected.id} client={client} session={session} storeId={selected.id} disabled={busy} /> : null}
    </SectionContent>
    <SectionContent active={section === 'captains'}>
     {captains ? <CaptainsPanel captains={captains} busy={busy} onSetCaptain={onSetStoreCaptain} /> : null}

@@ -30,6 +30,7 @@ import {
   type CheckoutChoice,
   useCartReviewDraft,
 } from "../checkout/CartReview";
+import { recoverCheckoutReceipt } from "../checkout/recover-checkout";
 import { useStorePolicyReview } from "../checkout/StorePolicyReview";
 import { openOrderReceipt } from "./CustomerOrderReceipt";
 
@@ -135,12 +136,12 @@ function ReviewedDraft({
     };
   }, [client, session, draft, attempt]);
 
-  async function submit(body: ReviewedCheckout) {
+  async function submit(body: ReviewedCheckout, reconcile = false) {
     if (busy) return;
     setBusy(true);
     setMessage("");
     try {
-      const receipt = await client.checkoutReceipt(session, body);
+      const receipt = reconcile ? await client.checkoutReceipt(session, body) : null;
       if (receipt) {
         try {
           await client.closeCheckoutAttempt(session, body.requestId);
@@ -175,7 +176,16 @@ function ReviewedDraft({
           );
           return;
         }
-        throw error;
+        if (error instanceof ServiceError && [401, 403].includes(error.status))
+          throw error;
+        const receipt = await recoverCheckoutReceipt(timeout =>
+          client.checkoutReceipt(session, saved, timeout),
+        );
+        if (!receipt) {
+          setMessage("لم تظهر نتيجة الطلب بعد. يمكنك التحقق مجددًا من المحاولة المحفوظة.");
+          return;
+        }
+        order = receipt;
       }
       try {
         await client.closeCheckoutAttempt(session, saved.requestId);
@@ -185,6 +195,27 @@ function ReviewedDraft({
       setMessage(
         "تعذّر تأكيد النتيجة. استعد المحاولة نفسها أو أغلقها بعد التحقق.",
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkReceipt(body: ReviewedCheckout) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const receipt = await client.checkoutReceipt(session, body);
+      if (receipt) {
+        try {
+          await client.closeCheckoutAttempt(session, body.requestId);
+        } catch {}
+        openOrderReceipt(receipt.id);
+      } else {
+        setMessage("لم تظهر نتيجة الطلب بعد. ما زالت المحاولة محفوظة.");
+      }
+    } catch {
+      setMessage("تعذّر التحقق من المحاولة المحفوظة. أعد التحقق لاحقًا.");
     } finally {
       setBusy(false);
     }
@@ -268,8 +299,11 @@ function ReviewedDraft({
             {message}
           </Banner>
         ) : null}
-        <Button disabled={busy} onPress={() => void submit(pending)}>
-          استعادة محاولة التأكيد
+        <Button variant="primary" disabled={busy} onPress={() => void checkReceipt(pending)}>
+          التحقق من نتيجة الطلب
+        </Button>
+        <Button variant="secondary" disabled={busy} onPress={() => void submit(pending, true)}>
+          إعادة إرسال المحاولة نفسها
         </Button>
         <Button
           variant="secondary"

@@ -1,10 +1,8 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
-import {Platform} from 'react-native';
+import {Platform,Pressable,View,useWindowDimensions} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import {Button,Host,RNHostView} from '@expo/ui';
 import Feather from '@expo/vector-icons/Feather';
-import {View,useWindowDimensions} from 'react-native';
-import {radii,spacing} from '@bthwani/design-system';
+import {elevation,radii,spacing} from '@bthwani/design-system';
 import {Body,Stack,Row as LayoutRow} from '../../components/primitives';
 import {useDesignAppearance,useDesignTheme} from '../../theme/provider';
 
@@ -66,42 +64,59 @@ export function useDeviceAppearancePreferences(){
  return settings;
 }
 
+/** Pure React Native segmented control so it aligns cleanly on web and avoids nesting @expo/ui Host inside BottomSheet/Modal on Android. */
 export function AppearanceSwitch(){
  const {appearance,busy,choose}=useDeviceAppearancePreferences();
- const theme=useDesignTheme(),{scheme}=useDesignAppearance();
+ const theme=useDesignTheme();
  return <View style={{flexDirection:'row-reverse',alignItems:'center',gap:2,backgroundColor:theme.control,
-  borderColor:theme.border,borderWidth:1,borderRadius:24,padding:3}}>
+  borderRadius:radii.pill,padding:3}}>
   {([
    ['system','حسب الجهاز','monitor'],['light','فاتح','sun'],['dark','داكن','moon'],
   ] as const).map(([mode,label,icon])=>{
    const selected=appearance===mode;
-   return <Host key={mode} matchContents style={{width:44,height:44}} ignoreSafeArea="all" colorScheme={scheme} seedColor={theme.accent}>
-    <Button testID={`appearance-${mode}`} variant="text" disabled={busy} onPress={()=>void choose(mode)}
-     style={{width:44,height:44,borderRadius:22,backgroundColor:selected?theme.tint:'transparent'}}>
-     <RNHostView matchContents><View accessible accessibilityRole="image" accessibilityState={{selected}} accessibilityLabel={selected?`${label}، محدد`:label}>
-      <Feather name={icon} size={18} color={selected?theme.accent:theme.muted}/>
-     </View></RNHostView>
-    </Button>
-   </Host>;
+   return <Pressable key={mode} testID={`appearance-${mode}`} accessibilityRole="button"
+    accessibilityState={{selected,disabled:busy}} accessibilityLabel={selected?`${label}، محدد`:label}
+    disabled={busy} onPress={()=>void choose(mode)}
+    style={({pressed})=>({
+     width:38,height:34,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',
+     backgroundColor:selected?theme.surface:pressed?theme.tint:'transparent',
+     ...(selected?elevation.card:{}),
+     opacity:busy?0.55:1,
+    })}>
+    <Feather name={icon} size={16} color={selected?theme.accent:theme.muted} accessible={false}/>
+   </Pressable>;
   })}
  </View>;
 }
 
-export function AccountAppearanceRow(){
+export function AccountAppearanceRow({grouped=false,description}:{grouped?:boolean;description?:string}){
  const theme=useDesignTheme(),{failed}=useDeviceAppearancePreferences();
  const [rowWidth,setRowWidth]=useState(400);
  const {fontScale}=useWindowDimensions();
  return <View onLayout={event=>setRowWidth(event.nativeEvent.layout.width)}>
- <Stack gap="xs"><LayoutRow gap="xs" alignItems="center" justifyContent="space-between"
-  flexWrap={fontScale>1.3?'wrap':'nowrap'}
-  background="surface" borderColor="border" borderWidth={1} radius="card" padding="sm">
-  <LayoutRow gap="sm" alignItems="center">
-   {rowWidth>=340?<View style={{backgroundColor:theme.tint,borderRadius:radii.control,padding:spacing.sm}}>
-    <Feather name="sun" size={18} color={theme.accent}/>
-   </View>:null}
-   <Body emphasis="strong">مظهر التطبيق</Body>
+ <Stack gap="xs">
+  <LayoutRow gap="md" alignItems="center" justifyContent="space-between"
+   flexWrap={fontScale>1.3?'wrap':'nowrap'}
+   background={grouped?undefined:'surface'}
+   borderColor={grouped?undefined:'border'}
+   borderWidth={grouped?0:1}
+   radius={grouped?undefined:'control'}
+   padding={grouped?'lg':'md'}
+   minHeight={grouped?60:52}>
+   <LayoutRow gap="md" alignItems="center" flex={1}>
+    {rowWidth>=320?<View style={{width:38,height:38,alignItems:'center',justifyContent:'center',backgroundColor:theme.tint,borderRadius:radii.control}}>
+     <Feather name="sun" size={18} color={theme.accent} accessible={false}/>
+    </View>:null}
+    <View style={{flex:1,gap:2}}>
+     <Body emphasis="strong">مظهر التطبيق</Body>
+     {description?<Body size="caption" color="muted">{description}</Body>:null}
+    </View>
+   </LayoutRow>
+   <AppearanceSwitch/>
   </LayoutRow>
-  <AppearanceSwitch/>
- </LayoutRow>
- {failed?<Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>:null}</Stack></View>;
+  {failed?<View style={{paddingHorizontal:spacing.lg,paddingBottom:spacing.sm}}>
+   <Body role="alert" color="warning">تعذّر حفظ المظهر. أعد المحاولة.</Body>
+  </View>:null}
+ </Stack>
+ </View>;
 }

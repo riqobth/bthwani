@@ -11,7 +11,17 @@ Describe the usable outcome, owning domain and affected journeys.
 
 List the observable behavior, dependencies and required evidence.
 
+## Tier and gate record
+
+Use the [canonical risk-based verification policy](https://github.com/riqobth/bthwani/blob/main/docs/DEVELOPMENT.md#risk-based-verification-and-tool-triggers). Record observable acceptance and affected checks for each coherent outcome. Keep focused work concise. For material or high-risk work, record applicable trigger decisions, required tool results, evidence and limitations. Give a reason for plausible triggers that do not apply. Keep acceptance open when mandatory evidence is missing.
 For settings or rule changes, record the kind, responsible domain, scope, write authority and affected enforcement points under [platform policy ownership](https://github.com/riqobth/bthwani/blob/main/docs/ARCHITECTURE.md#platform-policy-ownership). Name the owner and affected domains for shared rules.
+
+For material or high-risk work, complete the following before acceptance.
+
+- [ ] Record applicable triggers and reasons for plausible exclusions.
+- [ ] Link each required check or guidance decision to its scope, candidate revision, observed result and effect on the work.
+- [ ] Identify failed, blocked or stale evidence and permitted equivalents. Keep acceptance open until required gaps are resolved.
+- [ ] Verify that review independence and external gate claims match the evidence.
 
 ## Structural review
 

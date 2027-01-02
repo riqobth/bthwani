@@ -187,6 +187,7 @@ function planChecks(files, options = {}) {
   const liveMetaFile = (file) =>
     file === 'backend/.air.toml' ||
     file === 'backend/sqlc.yaml' ||
+    file === 'backend/sqlc-version' ||
     file === 'backend/database/migrations.sha256';
   const lockedMigrateFile = (file) =>
     /^tools\/locked-migrate\//.test(file);
@@ -244,11 +245,19 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(jsWorkspaceFile) || files.includes('infra/dev/check-fast.cjs')) {
+    const broadUnitTests = files.some(
+      (file) =>
+        ROOT_BUILD_FILES.has(file) ||
+        file === 'infra/dev/check-fast.cjs' ||
+        file === 'backend/contracts/http/openapi.json',
+    );
     steps.push({
       id: 'workspace-unit-tests',
-      label: 'Workspace unit tests',
+      label: broadUnitTests ? 'Workspace unit tests' : 'Nx affected unit tests',
       cmd: 'pnpm',
-      args: ['exec', 'nx', 'run-many', '-t', 'check:unit'],
+      args: broadUnitTests
+        ? ['exec', 'nx', 'run-many', '-t', 'check:unit']
+        : ['exec', 'nx', 'affected', '-t', 'check:unit', `--base=${base}`],
     });
   }
   if (files.includes('infra/dev/check-fast.cjs') || files.includes('infra/dev/check-fast.test.cjs')) {
@@ -347,10 +356,11 @@ function planChecks(files, options = {}) {
     });
   }
   if (files.some(file => dbMigrationFile(file) || moduleSqlFile(file) ||
-      ['backend/sqlc.yaml', 'tools/generate-sqlc.py',
+      ['backend/sqlc.yaml', 'backend/sqlc-version', 'tools/generate-sqlc.py',
         'infra/dev/sql_sources.py'].includes(file))) {
     const sqlc = process.env.SQLC || resolveBin('sqlc', 'BTHWANI_SQLC', [
-      path.join(require('node:os').homedir(), '.local/share/bthwani/toolchain/sqlc-1.31.1/sqlc'),
+      path.join(os.homedir(), '.local/share/bthwani/toolchain',
+        `sqlc-${fs.readFileSync(path.join(ROOT, 'backend/sqlc-version'), 'utf8').trim()}/sqlc`),
     ]);
     steps.push({
       id: 'sqlc-bindings', label: 'Generated SQL bindings',

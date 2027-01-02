@@ -35,6 +35,13 @@ BEGIN
  SELECT value INTO evidence FROM jsonb_array_elements(
    finance.read_return_payment_evidence_page(subject,NULL,NULL,true)->'items')
    WHERE value->>'orderId'='900108' AND value->>'itemId'='900108';
+ SELECT value INTO evidence FROM jsonb_array_elements(
+   finance.read_return_payment_evidence_with_coupons(subject,NULL,NULL,true)->'items')
+   WHERE value->>'orderId'='900108' AND value->>'itemId'='900108';
+ IF evidence->'refundAllocationPreview' IS DISTINCT FROM
+   '{"amountMinor":200,"walletMinor":125,"cashMinor":75}'::jsonb
+ THEN RAISE EXCEPTION 'Mixed refund allocation preview failed: %',evidence; END IF;
+ -- The attestation version belongs to the underlying payment evidence.
  version:=evidence->'attestation'->>'version';
  IF finance.attest_return_coupon_evidence(subject,900108,900108,version,false)->>'state' IS DISTINCT FROM 'recorded'
  THEN RAISE EXCEPTION 'Mixed return attestation failed'; END IF;
@@ -60,6 +67,10 @@ BEGIN
  SELECT value INTO evidence FROM jsonb_array_elements(finance.read_return_payment_evidence_page(
    '00000000-0000-4000-8000-000000000101',NULL,NULL,true)->'items')
    WHERE value->>'orderId'='900108' AND value->>'itemId'='900108';
+ SELECT value INTO evidence FROM jsonb_array_elements(finance.read_return_payment_evidence_with_coupons(
+   '00000000-0000-4000-8000-000000000101',NULL,NULL,true)->'items')
+   WHERE value->>'orderId'='900108' AND value->>'itemId'='900108';
+ IF evidence ? 'refundAllocationPreview' THEN RAISE EXCEPTION 'Corrupt collection produced a preview'; END IF;
  IF evidence->>'paymentState' IS DISTINCT FROM 'evidence_conflict'
  THEN RAISE EXCEPTION 'Corrupt mixed collection was accepted: %',evidence; END IF;
 END $$;

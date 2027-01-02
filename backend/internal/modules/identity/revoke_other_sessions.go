@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -38,7 +39,7 @@ func (a Identity) RevokeOtherAccountSessions(w http.ResponseWriter, r *http.Requ
 	if origin := r.Header.Get("Origin"); origin != "" {
 		request.Header.Set("Origin", origin)
 	}
-	response, err := a.client.Do(request)
+	response, err := observability.DoDependency(a.client, request, observability.IdentityProvider)
 	if err != nil {
 		// The command may have committed. Never replay it automatically.
 		httpapi.WriteError(w, 503)

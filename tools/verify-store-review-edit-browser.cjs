@@ -53,7 +53,7 @@ async function accessible(page,element,operator=false){
   await row.getByRole('button',{name:'نشر المراجعة'}).click();await row.waitFor({state:'hidden',timeout:30000});
   const store=await(await c.context.request.get(c.origin+'/public/stores/'+order.storeId)).json();
   const merchant=await m.context.newPage();await merchant.goto(m.origin,{waitUntil:'domcontentloaded',timeout:120000});
-  await merchant.getByRole('button',{name:'تغيير المتجر',exact:true}).click({timeout:90000});
+  await merchant.getByRole('button',{name:/^تغيير المتجر،/}).click({timeout:90000});
   await merchant.getByTestId('merchant-header-menu').getByRole('button',{name:store.name,exact:true}).click({timeout:60000});
   await merchant.getByRole('button',{name:'المراجعات',exact:true}).click();
   await merchant.getByRole('button',{name:'مراجعات المتجر',exact:true}).click();

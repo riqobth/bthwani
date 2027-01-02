@@ -33,11 +33,16 @@ func (q *Queries) GetPublishedReelMedia(ctx context.Context, arg GetPublishedRee
 }
 
 const listPublishedReels = `-- name: ListPublishedReels :one
-SELECT content.list_published_reels($1::integer)::jsonb AS result
+SELECT content.list_published_reels($1::text[],$2::integer)::jsonb AS result
 `
 
-func (q *Queries) ListPublishedReels(ctx context.Context, limitCount int32) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listPublishedReels, limitCount)
+type ListPublishedReelsParams struct {
+	TargetTypes []string
+	LimitCount  int32
+}
+
+func (q *Queries) ListPublishedReels(ctx context.Context, arg ListPublishedReelsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listPublishedReels, arg.TargetTypes, arg.LimitCount)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -274,6 +279,32 @@ func (q *Queries) OperatorReviewReel(ctx context.Context, arg OperatorReviewReel
 		arg.SortOrder,
 		arg.StartsAt,
 		arg.EndsAt,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorServiceReels = `-- name: OperatorServiceReels :one
+SELECT content.operator_list_service_reels($1::uuid,$2::text,
+ $3::text,$4::integer,$5::bigint)::jsonb AS result
+`
+
+type OperatorServiceReelsParams struct {
+	Subject    pgtype.UUID
+	Service    string
+	Status     pgtype.Text
+	LimitCount int32
+	BeforeID   pgtype.Int8
+}
+
+func (q *Queries) OperatorServiceReels(ctx context.Context, arg OperatorServiceReelsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorServiceReels,
+		arg.Subject,
+		arg.Service,
+		arg.Status,
+		arg.LimitCount,
+		arg.BeforeID,
 	)
 	var result []byte
 	err := row.Scan(&result)

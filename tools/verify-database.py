@@ -310,6 +310,11 @@ def main():
                    "(SELECT count(*) FROM shopping.sites), (SELECT count(*) FROM shopping.site_revisions);") != "0|0|0":
                 raise RuntimeError("Discovery categories and shopping sites must be created by their owners")
             sql((ROOT / "backend/internal/modules/merchants/testdata/discovery_categories_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/reservations/testdata/reservations_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/classifieds/testdata/classifieds_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/accounting/testdata/accounting_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/content/testdata/banner_placement_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/content/testdata/discovery_reels_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/catalog/testdata/product_categories_verify.sql").read_text())
             sql((ROOT / "backend/internal/modules/identity/testdata/store_staff_grants_verify.sql").read_text())
             grant_barrier = Barrier(2)
@@ -343,12 +348,16 @@ def main():
             if fingerprint() != before:
                 raise RuntimeError("Reference data changed during verification")
             migrate(expected=0)
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_service_fixture.sql").read_text())
             privileges()
             # Isolate captain-pay evidence and competing confirmations from other fixtures.
             sql("CREATE DATABASE captain_pay_check TEMPLATE stores;")
             captain_fixture = (FINANCE_TESTS / "captain_pay_verify.sql").read_text()
             if not captain_fixture.endswith("ROLLBACK;\n"):
                 raise RuntimeError("Captain pay fixture must end with rollback")
+            # Exercise the same custody and earnings evidence under a choice agreement
+            # without replacing the exclusive-tender coverage or retaining fixture data.
+            sql("SET bthwani.verify_choice_agreement='on';\n" + captain_fixture, "captain_pay_check")
             sql(captain_fixture.removesuffix("ROLLBACK;\n") + "COMMIT;\n", "captain_pay_check")
             pay_barrier = Barrier(2)
 
@@ -538,7 +547,9 @@ def main():
             sql((ROOT / "backend/internal/modules/finance/testdata/order_cancellation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_item_projection_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/inventory/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
-            sql((ROOT / "backend/internal/modules/finance/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
+            removal_fixture = (FINANCE_TESTS / "order_item_removal_verify.sql").read_text()
+            sql("SET bthwani.verify_choice_agreement='on';\n" + removal_fixture, "refund_check")
+            sql(removal_fixture, "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/effective_item_refund_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/promotions/testdata/order_item_removal_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/delivery_reschedule_verify.sql").read_text(), "refund_check")
@@ -557,6 +568,8 @@ def main():
                 sql("DROP DATABASE loyalty_earning_check;")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/external_delivery_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/support_temp_access_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/identity/testdata/platform_observability_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/platform/observability/testdata/webhook_queue.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_access_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_request_fencing_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/identity/testdata/store_support_read_history_verify.sql").read_text(), "refund_check")
@@ -586,6 +599,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_store_identity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_catalog_identity_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/order_gift_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/commerce/testdata/order_on_way_request_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiries_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_conversations_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/commerce/testdata/store_inquiry_attachments_verify.sql").read_text(), "refund_check")
@@ -1006,6 +1020,7 @@ def main():
             sql((ROOT / "backend/internal/modules/commerce/testdata/demand_heatmap_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/peak_multi_assignment_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/geography/testdata/service_area_geofences_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/finance/testdata/customer_tender_choice_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/provider_reconciliation_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/finance/testdata/cod_discrepancy_verify.sql").read_text(), "refund_check")
             sql((ROOT / "backend/internal/modules/discovery/testdata/store_review_revisions_verify.sql").read_text(), "refund_check")
@@ -1049,6 +1064,7 @@ def main():
             sql((ROOT / "backend/internal/modules/support/testdata/captain_ride_safety_verify.sql").read_text(), "refund_check")
             runpy.run_path(str(ROOT / "tools/verify-captain-ride-safety-races.py"))["verify"](sql, "refund_check")
             sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_shift_assignment_verify.sql").read_text(), "refund_check")
+            sql((ROOT / "backend/internal/modules/fulfillment/testdata/captain_service_verify.sql").read_text(), "refund_check")
 
             # Competing retries must produce one balanced tip, including across connections.
             sql("CREATE DATABASE tip_check TEMPLATE refund_check;")
@@ -1273,6 +1289,7 @@ def main():
                 "INSERT INTO merchants.stores(id, name) OVERRIDING SYSTEM VALUE VALUES (912002, 'Peak Race Store');"
                 "INSERT INTO merchants.store_owners(store_id, merchant_id) VALUES (912002, 912002);"
                 "INSERT INTO fulfillment.captains(person_id, active, available_until, availability_revision) VALUES (912004, true, clock_timestamp() + interval '2 hours', 1);"
+                "SELECT public.prepare_test_captain(912004,'delivery');"
                 "INSERT INTO geography.cities(id, country_code, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 'YE', 'Sanaa', true, 1, 912001);"
                 "INSERT INTO geography.service_areas(id, city_id, name, active, revision, created_by) OVERRIDING SYSTEM VALUE VALUES (912091, 912091, 'Sabeen', true, 1, 912001);"
                 "SET session_replication_role = replica;"
@@ -2268,9 +2285,9 @@ def main():
               INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(930001),(930002),(930003);
               INSERT INTO identity.identity_links(provider_subject,person_id)
                 VALUES('{fare_customer}',930001),('{fare_captains[0]}',930002),('{fare_captains[1]}',930003);
-              INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
-                VALUES(930002,true,1,clock_timestamp()+interval '10 minutes'),
-                      (930003,true,1,clock_timestamp()+interval '10 minutes');
+              INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until,service)
+                VALUES(930002,true,1,clock_timestamp()+interval '10 minutes','passenger'),
+                      (930003,true,1,clock_timestamp()+interval '10 minutes','passenger');
               INSERT INTO geography.cities(id,country_code,name,active,created_by) VALUES(930010,'YE','Race city',true,930001);
               INSERT INTO geography.service_areas(id,city_id,name,active,created_by) VALUES(930011,930010,'Race area',true,930001);
               UPDATE fulfillment.vehicle_assignment_activation SET active=false WHERE id=1;

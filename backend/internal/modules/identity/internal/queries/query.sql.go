@@ -33,6 +33,17 @@ func (q *Queries) ApplyMerchant(ctx context.Context, subject pgtype.UUID) (int64
 	return merchant_id, err
 }
 
+const authorizePlatformObservability = `-- name: AuthorizePlatformObservability :one
+SELECT identity.authorize_platform_observability($1::uuid)::boolean
+`
+
+func (q *Queries) AuthorizePlatformObservability(ctx context.Context, subject pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, authorizePlatformObservability, subject)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getAccountProfile = `-- name: GetAccountProfile :one
 SELECT person_id, merchant_state, captain_state, is_operator
 FROM identity.account_profiles
@@ -70,13 +81,18 @@ func (q *Queries) GetLinkedPersonID(ctx context.Context, providerSubject pgtype.
 }
 
 const getOperatorCaptain = `-- name: GetOperatorCaptain :one
-SELECT person_id, active FROM operators.captain_accounts WHERE person_id = $1
+SELECT person_id, active, service, requested_service FROM operators.captain_accounts WHERE person_id = $1
 `
 
 func (q *Queries) GetOperatorCaptain(ctx context.Context, personID int64) (OperatorsCaptainAccount, error) {
 	row := q.db.QueryRow(ctx, getOperatorCaptain, personID)
 	var i OperatorsCaptainAccount
-	err := row.Scan(&i.PersonID, &i.Active)
+	err := row.Scan(
+		&i.PersonID,
+		&i.Active,
+		&i.Service,
+		&i.RequestedService,
+	)
 	return i, err
 }
 
@@ -178,7 +194,7 @@ func (q *Queries) IsActiveOperator(ctx context.Context, providerSubject pgtype.U
 }
 
 const listOperatorCaptains = `-- name: ListOperatorCaptains :many
-SELECT person_id, active FROM operators.captain_accounts ORDER BY person_id
+SELECT person_id, active, service, requested_service FROM operators.captain_accounts ORDER BY person_id
 `
 
 func (q *Queries) ListOperatorCaptains(ctx context.Context) ([]OperatorsCaptainAccount, error) {
@@ -190,7 +206,12 @@ func (q *Queries) ListOperatorCaptains(ctx context.Context) ([]OperatorsCaptainA
 	var items []OperatorsCaptainAccount
 	for rows.Next() {
 		var i OperatorsCaptainAccount
-		if err := rows.Scan(&i.PersonID, &i.Active); err != nil {
+		if err := rows.Scan(
+			&i.PersonID,
+			&i.Active,
+			&i.Service,
+			&i.RequestedService,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -340,18 +361,26 @@ func (q *Queries) RevokeSupportTemporaryAccess(ctx context.Context, arg RevokeSu
 }
 
 const setCaptainState = `-- name: SetCaptainState :one
-SELECT operators.set_captain_state($1::uuid, $2::bigint,
- $3::boolean)::bigint AS person_id
+SELECT operators.set_captain_service_state($1::uuid, $2::bigint,
+ $3::boolean, $4::text, $5::boolean)::bigint AS person_id
 `
 
 type SetCaptainStateParams struct {
 	OperatorSubject pgtype.UUID
 	TargetPerson    int64
 	IsActive        bool
+	Service         pgtype.Text
+	RejectRequest   bool
 }
 
 func (q *Queries) SetCaptainState(ctx context.Context, arg SetCaptainStateParams) (int64, error) {
-	row := q.db.QueryRow(ctx, setCaptainState, arg.OperatorSubject, arg.TargetPerson, arg.IsActive)
+	row := q.db.QueryRow(ctx, setCaptainState,
+		arg.OperatorSubject,
+		arg.TargetPerson,
+		arg.IsActive,
+		arg.Service,
+		arg.RejectRequest,
+	)
 	var person_id int64
 	err := row.Scan(&person_id)
 	return person_id, err

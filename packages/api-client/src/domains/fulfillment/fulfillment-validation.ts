@@ -1,7 +1,7 @@
 import { parseAssignedVehicle } from './assigned-vehicle-validation';
 import { ServiceError } from '../../service-error';
 import type {CaptainMissionHistoryPage,CaptainTask,DeliveryAreaSnapshot,StoreCaptain} from './contracts';
-import { isTimestamp, record, storeId, trimmedText } from '../../validation/primitives';
+import { isTimestamp, record, storeId, trimmedText, validDraftText } from '../../validation/primitives';
 import { normalizeDecimalDigits } from '../../validation/integer-input';
 import { parseOrderDeliveryDestination } from '../geography/order-delivery-destination-validation';
 
@@ -72,6 +72,9 @@ export function parseTasks(value:unknown):CaptainTask[]{
   const due=v.cashDue;
   if(hasCashDue&&(!record(due)||Array.isArray(due)||Object.keys(due).length!==2||
    !storeId(due.amountMinor)||typeof due.currency!=='string'||!/^[A-Z]{3}$/.test(due.currency)))throw new ServiceError(503);
+  const onTheWayRequest=v.onTheWayRequest;
+  if(onTheWayRequest!==undefined&&(typeof onTheWayRequest!=='string'||!onTheWayRequest||onTheWayRequest.trim()!==onTheWayRequest||!validDraftText(onTheWayRequest)||
+   Array.from(onTheWayRequest).length>300||v.stage==='offered'||custodyReturn||source!=='bthwani'))throw new ServiceError(503);
   const bindingFields=[v.vehicleId,v.selectionRevision,v.identityRevision];
   const hasBinding=bindingFields.some(field=>field!==undefined);
   if(hasBinding&&(!bindingFields.every(storeId)||(v.stage==='offered'&&!hasTargeted)))throw new ServiceError(503);
@@ -79,12 +82,13 @@ export function parseTasks(value:unknown):CaptainTask[]{
   if(hasPickup&&v.stage!=='assigned'&&v.stage!=='authorized'&&!custodyReturn)throw new ServiceError(503);
   if(hasDeliveryArea&&v.stage!=='offered')throw new ServiceError(503);
   if(hasDeliveryDestination&&(v.stage==='offered'||custodyReturn))throw new ServiceError(503);
-  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up'&&!custodyReturn)+Number(custodyReturn)+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined)+Number(hasCashDue)+Number(hasWindow);
+  const expectedKeys=4+Number(onTheWayRequest!==undefined)+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up'&&!custodyReturn)+Number(custodyReturn)+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup)+Number(hasTargeted)+3*Number(hasBinding)+Number(assignedVehicle!==undefined)+Number(hasCashDue)+Number(hasWindow);
   if(Object.keys(v).length!==expectedKeys)throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
   if(hasWindow&&record(window)&&typeof window.start==='string'&&typeof window.end==='string')
    task.deliveryWindow={start:window.start,end:window.end};
+  if(onTheWayRequest!==undefined)task.onTheWayRequest=onTheWayRequest as string;
   if(custodyReturn)task.custodyReturnAvailable=true;
   if(assignedVehicle)task.assignedVehicle=assignedVehicle;
   if(hasCashDue&&record(due))task.cashDue={amountMinor:due.amountMinor as number,currency:due.currency as string};

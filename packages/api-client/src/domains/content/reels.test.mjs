@@ -16,7 +16,7 @@ const stub = `
   const storeId = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 `;
 const code = outputText.replace(/import\s+\{[^}]+\}\s+from\s+["'][^"']+["'];?/g, "");
-const { parsePublicDiscoveryReel, parseManagedDiscoveryReel } = await import(
+const { parsePublicDiscoveryReel, parseManagedDiscoveryReel, reelOperations } = await import(
   `data:text/javascript;base64,${Buffer.from(`${stub}\n${code}`).toString("base64")}`
 );
 
@@ -43,6 +43,7 @@ const samplePublic = {
 
 test("parsePublicDiscoveryReel validates digests and enums", () => {
   assert.equal(parsePublicDiscoveryReel(samplePublic).id, 1);
+  assert.equal(parsePublicDiscoveryReel({ ...samplePublic, targetType: "reservation_offer" }).targetType, "reservation_offer");
   assert.throws(() => parsePublicDiscoveryReel({ ...samplePublic, videoSha256: "bad" }));
   assert.throws(() => parsePublicDiscoveryReel({ ...samplePublic, targetType: "invalid" }));
 });
@@ -58,7 +59,24 @@ test("parseManagedDiscoveryReel requires review metadata", () => {
     reviewNote: null,
     revision: 1,
     destinationEligible: true,
+    reservationOfferTitle: null,
   };
   assert.equal(parseManagedDiscoveryReel(managed).destinationEligible, true);
   assert.throws(() => parseManagedDiscoveryReel({ ...managed, revision: 0 }));
+});
+
+test("public Reel reads require an explicit unique service target scope", async () => {
+  const calls = [];
+  const operations = reelOperations({
+    api: { GET: async (...args) => { calls.push(args); return { response: { ok: true }, data: [samplePublic] }; } },
+    apiUrl: "http://test.invalid",
+    headers: () => ({}),
+    writeHeaders: () => ({}),
+    bounded: (run) => run(new AbortController().signal),
+  });
+  await operations.listPublishedReels(["store", "offer"], 7);
+  assert.deepEqual(calls[0][1].params.query, { limit: 7, targetTypes: ["store", "offer"] });
+  await assert.rejects(operations.listPublishedReels([], 20), { status: 400 });
+  await assert.rejects(operations.listPublishedReels(["store", "store"], 20), { status: 400 });
+  assert.equal(calls.length, 1);
 });

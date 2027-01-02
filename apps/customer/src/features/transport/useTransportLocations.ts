@@ -26,6 +26,11 @@ export function useTransportLocations() {
     update(stop, current => changeTransportLocation(current, areaId, address));
   }, [update]);
 
+  // Address text describes the independently selected pin.
+  const changeAddressText = useCallback((stop: TransportStop, address: string) => {
+    update(stop, current => ({ ...current, address }));
+  }, [update]);
+
   const changeArea = useCallback((stop: TransportStop, areaId: number) => {
     update(stop, current => changeTransportArea(current, areaId));
   }, [update]);
@@ -70,5 +75,5 @@ export function useTransportLocations() {
     setLocations(current => ({ pickup: current.dropoff, dropoff: current.pickup }));
   }, []);
 
-  return { ...locations, changeLocation, changeArea, setAccessNote, setPin, selectAddress, reconcileAreas, resetDetails, swap };
+  return { ...locations, changeLocation, changeAddressText, changeArea, setAccessNote, setPin, selectAddress, reconcileAreas, resetDetails, swap };
 }

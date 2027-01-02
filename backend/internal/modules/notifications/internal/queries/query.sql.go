@@ -230,6 +230,23 @@ func (q *Queries) ListOrderAttentionNotifications(ctx context.Context, arg ListO
 	return result, err
 }
 
+const listReservationEventNotifications = `-- name: ListReservationEventNotifications :one
+SELECT notifications.reservation_event_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ListReservationEventNotificationsParams struct {
+	Subject  pgtype.UUID
+	StoreID  pgtype.Int8
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ListReservationEventNotifications(ctx context.Context, arg ListReservationEventNotificationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listReservationEventNotifications, arg.Subject, arg.StoreID, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const lotExpiryAlerts = `-- name: LotExpiryAlerts :one
 SELECT notifications.owner_lot_expiry_alerts($1::uuid,$2::bigint,$3::uuid)::jsonb
 `
@@ -577,6 +594,23 @@ func (q *Queries) ReadReorderAlert(ctx context.Context, arg ReadReorderAlertPara
 	return result, err
 }
 
+const readReservationEventNotification = `-- name: ReadReservationEventNotification :one
+SELECT notifications.read_reservation_event($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadReservationEventNotificationParams struct {
+	Subject pgtype.UUID
+	StoreID pgtype.Int8
+	Target  int64
+}
+
+func (q *Queries) ReadReservationEventNotification(ctx context.Context, arg ReadReservationEventNotificationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReservationEventNotification, arg.Subject, arg.StoreID, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readStoreOfferMessage = `-- name: ReadStoreOfferMessage :one
 SELECT notifications.read_store_offer_message($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -658,6 +692,22 @@ func (q *Queries) RemoveAndroid(ctx context.Context, arg RemoveAndroidParams) (i
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const reservationAttention = `-- name: ReservationAttention :one
+SELECT notifications.reservation_attention($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReservationAttentionParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) ReservationAttention(ctx context.Context, arg ReservationAttentionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reservationAttention, arg.Subject, arg.StoreID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setBasketReminder = `-- name: SetBasketReminder :one

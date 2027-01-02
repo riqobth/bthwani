@@ -37,6 +37,10 @@ func validReelText(raw string, minLen, maxLen int) (string, bool) {
 }
 
 func validReelTargetType(v string) bool {
+	return v == "store" || v == "product" || v == "offer" || v == "reservation_offer"
+}
+
+func validMerchantReelTargetType(v string) bool {
 	return v == "store" || v == "product" || v == "offer"
 }
 
@@ -138,7 +142,21 @@ func (a Content) ListPublishedReels(w http.ResponseWriter, r *http.Request, para
 		}
 		limit = int32(*params.Limit)
 	}
-	raw, err := a.queries.ListPublishedReels(r.Context(), limit)
+	if len(params.TargetTypes) == 0 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	targetTypes := make([]string, 0, len(params.TargetTypes))
+	seen := make(map[httpapi.DiscoveryReelTargetType]bool, len(params.TargetTypes))
+	for _, targetType := range params.TargetTypes {
+		if !targetType.Valid() || seen[targetType] {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		seen[targetType] = true
+		targetTypes = append(targetTypes, string(targetType))
+	}
+	raw, err := a.queries.ListPublishedReels(r.Context(), queries.ListPublishedReelsParams{TargetTypes: targetTypes, LimitCount: limit})
 	writeReelJSON[[]httpapi.PublicDiscoveryReel](w, raw, err)
 }
 
@@ -198,12 +216,23 @@ func (a Content) ListOperatorReels(w http.ResponseWriter, r *http.Request, param
 		}
 		status = pgtype.Text{String: s, Valid: true}
 	}
-	raw, err := a.queries.OperatorListReels(r.Context(), queries.OperatorListReelsParams{
-		Subject:    pgtype.UUID{Bytes: subject, Valid: true},
-		Status:     status,
-		LimitCount: limit,
-		BeforeID:   before,
-	})
+	var raw []byte
+	var err error
+	if params.Service != nil {
+		service := string(*params.Service)
+		if len(r.URL.Query()["service"]) != 1 || (service != "shopping" && service != "reservations") {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.OperatorServiceReels(r.Context(), queries.OperatorServiceReelsParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Service: service,
+			Status: status, LimitCount: limit, BeforeID: before,
+		})
+	} else {
+		raw, err = a.queries.OperatorListReels(r.Context(), queries.OperatorListReelsParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, Status: status, LimitCount: limit, BeforeID: before,
+		})
+	}
 	writeReelJSON[[]httpapi.ManagedDiscoveryReel](w, raw, err)
 }
 
@@ -473,7 +502,7 @@ func (a Content) SubmitStoreReel(w http.ResponseWriter, r *http.Request, id int6
 	rawRights, okR := fields["rightsReference"].(string)
 	rights, validRights := validReelText(rawRights, 2, 200)
 	rightsConfirmed, okRC := fields["rightsConfirmed"].(bool)
-	if !okID || !okTT || !validReelTargetType(targetType) || !okTID ||
+	if !okID || !okTT || !validMerchantReelTargetType(targetType) || !okTID ||
 		(targetType == "store" && targetID != id) ||
 		!okTitle || !validTitle || !okVid || !okR || !validRights || !okRC || !rightsConfirmed {
 		httpapi.WriteError(w, 400)

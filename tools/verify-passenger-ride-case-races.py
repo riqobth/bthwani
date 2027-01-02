@@ -17,7 +17,7 @@ def verify(execute, database):
         ride = int(sql("SELECT id FROM mobility.rides WHERE request_id='00000000-0000-4000-8000-000000916003';"))
         sql("INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (916010); "
             "INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (916010,916010,'active'); "
-            "INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (916010,true,1);")
+            "INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (916010,true,1,'passenger');")
 
         def assign():
             return ("BEGIN; SET LOCAL session_replication_role=replica; "

@@ -1,8 +1,9 @@
 import {validStoreAppearance,type StoreAppearance} from '@bthwani/api-client/store-appearance-value';
 import {validApplicationAccent} from '@bthwani/design-system';
 import {validAppearanceFont,type AppearanceFont} from '@bthwani/design-system';
+import type {MerchandisingBanner} from '@bthwani/api-client';
 
-export type PreviewBanner={id:number;title:string;subtitle:string;ctaLabel:string;tone:'accent'|'highlight'|'success'|'info';targetRoute:string};
+export type PreviewBanner=Pick<MerchandisingBanner,'id'|'title'|'subtitle'|'ctaLabel'|'tone'|'placement'|'destination'>;
 export type AppearancePreview={accent:string;font?:AppearanceFont;scheme?:'light'|'dark';banner?:PreviewBanner;store?:StoreAppearance;storeName?:string};
 export const previewMessage='bthwani:appearance-preview';
 export const previewReady='bthwani:appearance-ready';
@@ -26,8 +27,17 @@ export function parseAppearancePreview(input:unknown):AppearancePreview|null{
   !('subtitle' in b)||typeof b.subtitle!=='string'||b.subtitle.length>240||
   !('ctaLabel' in b)||typeof b.ctaLabel!=='string'||b.ctaLabel.length>48||
   !('tone' in b)||typeof b.tone!=='string'||!['accent','highlight','success','info'].includes(b.tone)||
-  !('targetRoute' in b)||typeof b.targetRoute!=='string'||!/^(none|browse|parcels|rides|store:[1-9][0-9]*)$/.test(b.targetRoute))return null;
- return {...value,banner:{id:b.id,title:b.title,subtitle:b.subtitle,ctaLabel:b.ctaLabel,tone:b.tone as PreviewBanner['tone'],targetRoute:b.targetRoute}};
+  !('placement' in b)||(b.placement!=='discovery'&&b.placement!=='reservations')||!('destination' in b)||
+  !validPreviewDestination(b.placement,b.destination))return null;
+ return {...value,banner:{id:b.id,title:b.title,subtitle:b.subtitle,ctaLabel:b.ctaLabel,tone:b.tone as PreviewBanner['tone'],placement:b.placement,destination:b.destination as PreviewBanner['destination']}};
+}
+function validPreviewDestination(placement:'discovery'|'reservations',value:unknown):boolean{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const d=value as Record<string,unknown>;
+ if(placement==='discovery'&&['none','browse','parcels','rides','reservations'].includes(String(d.kind)))return Object.keys(d).length===1;
+ if(placement==='discovery'&&d.kind==='store')return Object.keys(d).length===2&&Number.isSafeInteger(d.storeId)&&Number(d.storeId)>0;
+ if(placement==='reservations'&&d.kind==='none')return Object.keys(d).length===1;
+ return placement==='reservations'&&d.kind==='reservation_offer'&&Object.keys(d).length===3&&Number.isSafeInteger(d.storeId)&&Number(d.storeId)>0&&Number.isSafeInteger(d.offerId)&&Number(d.offerId)>0;
 }
 export function previewHostOrigin(current:URL,configured?:string):string|null{
  if(configured){

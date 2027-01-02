@@ -149,7 +149,7 @@ function SafetyWorkspace({client,session,rideId,active,onClose,scope}:Props&{sco
   <Body color="muted">يراجع فريق الدعم البلاغات. عند وجود خطر فوري تواصل مع خدمات الطوارئ المحلية عندما يكون ذلك آمنًا.</Body>
   {rideId!==undefined&&active?<CaptainSafetyLocation/>:null}
   {notice?<Banner tone="success" role="status">{notice}</Banner>:null}
-  {error?<Banner tone="warning" role="alert">{error}<Button compact variant="ghost" onPress={()=>setVersion(v=>v+1)}>تحديث</Button></Banner>:null}
+  {error?<Banner tone="warning" role="alert">{error}<Button compact variant="secondary" onPress={()=>setVersion(v=>v+1)}>تحديث</Button></Banner>:null}
   {!ready&&!detail&&!list&&!error?<Body role="status">جارٍ تحميل البلاغات…</Body>:null}
   {selected!==undefined&&detail?<>
    <Row gap="sm" flexWrap="wrap"><Badge tone={detail.case.state==='open'?'warning':'success'}>{detail.case.state==='open'?'مفتوح':'محلول'}</Badge>
@@ -158,25 +158,25 @@ function SafetyWorkspace({client,session,rideId,active,onClose,scope}:Props&{sco
     <Body emphasis="strong">{m.role==='captain'?'الكابتن':'الدعم'}</Body>
     <Body>{m.body}</Body><Body size="caption" color="muted">{date(m.createdAt)}</Body>
    </Stack>)}
-   {detail.more&&detail.items.length?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(detail.items[detail.items.length-1]!.id)}}>رسائل أقدم</Button>:null}
-   {back.length?<Button variant="ghost" onPress={()=>{setBefore(back[back.length-1]);setBack(v=>v.slice(0,-1))}}>الرسائل الأحدث</Button>:null}
+   {detail.more&&detail.items.length?<Button compact variant="secondary" onPress={()=>{setBack(v=>[...v,before]);setBefore(detail.items[detail.items.length-1]!.id)}}>رسائل أقدم</Button>:null}
+   {back.length?<Button compact variant="secondary" onPress={()=>{setBefore(back[back.length-1]);setBack(v=>v.slice(0,-1))}}>الرسائل الأحدث</Button>:null}
    {detail.case.resolution?<Body>{detail.case.resolution}</Body>:null}
    {detail.case.state==='open'?<>
     <Field label="ردك على الدعم" hint="حتى 1000 حرف دون فواصل أسطر." multiline maxLength={1000} value={reply} disabled={busy||locked} onChangeText={setReply}/>
     <Button disabled={busy||!validOrderMessageBody(reply.trim())} onPress={()=>void submit(true)}>إرسال الرد</Button>
    </>:null}
-   <Button variant="ghost" disabled={busy} onPress={()=>open(undefined)}>قائمة البلاغات</Button>
+   <Button compact variant="secondary" disabled={busy} onPress={()=>open(undefined)}>قائمة البلاغات</Button>
   </>:selected===undefined&&ready&&rideId!==undefined&&creating&&active?<>
    <Field label="صف مشكلة السلامة" hint="حتى 1000 حرف دون فواصل أسطر." multiline maxLength={1000} value={body} disabled={busy||locked} onChangeText={setBody}/>
    <Button disabled={busy||!validOrderMessageBody(body.trim())} onPress={()=>void submit(false)}>{busy?'جارٍ الإرسال…':'إرسال بلاغ السلامة'}</Button>
-   {list?.length?<Button variant="ghost" disabled={busy} onPress={()=>setCreating(false)}>العودة للبلاغات</Button>:null}
+   {list?.length?<Button compact variant="secondary" disabled={busy} onPress={()=>setCreating(false)}>العودة للبلاغات</Button>:null}
   </>:selected===undefined&&list?<>
    {!list.length?<Body role="status">{active?'لا توجد بلاغات سلامة مسجلة.':'لا توجد بلاغات سلامة مسجلة لهذه الرحلة.'}</Body>:null}
    {list.map(c=><Button key={c.id} variant="secondary" onPress={()=>open(c.id)}>{`بلاغ #${c.id} · رحلة #${c.rideId} · ${c.state==='open'?'مفتوح':'محلول'}`}</Button>)}
-   {hasMore&&list.length?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(list[list.length-1]!.latestMessageId)}}>بلاغات أقدم</Button>:null}
-   {back.length?<Button variant="ghost" onPress={()=>{setBefore(back[back.length-1]);setBack(v=>v.slice(0,-1))}}>البلاغات الأحدث</Button>:null}
+   {hasMore&&list.length?<Button compact variant="secondary" onPress={()=>{setBack(v=>[...v,before]);setBefore(list[list.length-1]!.latestMessageId)}}>بلاغات أقدم</Button>:null}
+   {back.length?<Button compact variant="secondary" onPress={()=>{setBefore(back[back.length-1]);setBack(v=>v.slice(0,-1))}}>البلاغات الأحدث</Button>:null}
    {rideId!==undefined&&active?<Button disabled={busy} onPress={()=>setCreating(true)}>بلاغ سلامة جديد</Button>:null}
   </>:null}
-  <Button variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث</Button>
+  <Button compact variant="secondary" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث</Button>
  </Card>;
 }

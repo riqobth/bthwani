@@ -294,16 +294,16 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
  if(scopeDenied)return <Card gap="md" padding="lg" testID="customer-support">
   <Banner tone="warning" role="alert">تعذّر التحقق من صلاحية الدعم لهذا الحساب.</Banner>
   <Button variant="secondary" disabled={scopeRetryBusy} onPress={()=>void retryScope()}>إعادة التحقق</Button>
-  {orderId?<Button variant="ghost" onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
+  {orderId?<Button compact variant="secondary" onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
  </Card>;
  return <Card gap="md" padding="lg" testID="customer-support">
   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
    <ItemTitle>{offerId!==undefined?'بلاغ بيانات المنتج':rideId!==undefined?'دعم الرحلة':'دعم الطلبات'}</ItemTitle>
    <Row gap="xs" flexWrap="wrap">
-    <Button compact variant="ghost" disabled={busy} onPress={()=>reset()}>{orderId?'حالات هذا الطلب':'حالات الدعم'}</Button>
-    {!creating?<Button compact variant="ghost" disabled={busy} onPress={refreshView}>تحديث حالات الدعم</Button>:null}
-    {productOffer?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/store/[id]',params:{id:String(productOffer.storeId)}})}}>العودة إلى المتجر</Button>:null}
-    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
+    <Button compact variant="secondary" disabled={busy} onPress={()=>reset()}>{orderId?'حالات هذا الطلب':'حالات الدعم'}</Button>
+    {!creating?<Button compact variant="secondary" disabled={busy} onPress={refreshView}>تحديث حالات الدعم</Button>:null}
+    {productOffer?<Button compact variant="secondary" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/store/[id]',params:{id:String(productOffer.storeId)}})}}>العودة إلى المتجر</Button>:null}
+    {orderId?<Button compact variant="secondary" disabled={busy} onPress={()=>{navigation.current++;router.replace('/')}}>العودة إلى الصفحة الرئيسية</Button>:null}
     {(orderId||rideId)&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true,false)}>فتح حالة لمشكلة أخرى</Button>:null}
    </Row>
   </Row>
@@ -331,7 +331,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
    <Body color="muted">متجر رقم {createOrder.storeId} · {orderStatusLabel[createOrder.status]}</Body>
    {createOrder.items.slice(0,3).map(item=><Body key={item.itemId} color="muted">{item.title} · {item.unit}</Body>)}
    {createOrder.items.length>3?<Body color="muted">وأصناف أخرى · {createOrder.items.length-3}</Body>:null}
-   <Button compact variant="ghost" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/',params:{order:String(createOrder.id)}})}}>عرض إيصال الطلب</Button>
+   <Button compact variant="secondary" disabled={busy} onPress={()=>{navigation.current++;router.replace({pathname:'/',params:{order:String(createOrder.id)}})}}>عرض إيصال الطلب</Button>
   </Card>:!error?<Body role="status" color="muted">جارٍ التحقق من الطلب…</Body>:null:selected&&!creating?
    detail?<Stack gap="sm">
     <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
@@ -354,7 +354,7 @@ function ScopedCustomerSupport({client,session,owner,scope,personId,orderId,ride
    list?list.items.length?<Stack gap="xs">
     {orderId?<Body emphasis="strong">حالات هذا الطلب</Body>:null}
     <Field label="البحث في حالات الصفحة" value={query} onChangeText={setQuery}/>
-    {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الدعم</Button>:null}
+    {query?<Button compact variant="secondary" onPress={()=>setQuery('')}>مسح بحث الدعم</Button>:null}
     {!visible.length?<EmptyState role="status" title="لا توجد حالات مطابقة في هذه الصفحة."/>:null}
     {visible.map(c=><Row key={c.id} justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
      <Button flex={1} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · {c.orderId!==null?'طلب '+c.orderId:c.rideId!==undefined?'رحلة '+c.rideId:'منتج '+(c.productReport?.title??'')}</Button>

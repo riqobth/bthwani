@@ -6,10 +6,9 @@ import { Banner, Body, Button, Card, EmptyState, Field, PageTitle, Row, Skeleton
 import { useDesignTheme } from '@bthwani/ui/theme';
 import type { Client,Send } from '@bthwani/ui/delivery-board';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
-import { OrderConversation,OrderNotifications } from '@bthwani/ui/order-conversation';
+import { OrderNotifications } from '@bthwani/ui/order-conversation';
 import {router} from 'expo-router';
 import {CustomerOrderTabs} from './CustomerOrderTabs';
-import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import {ReorderButton} from './ReorderReview';
 import type {CartDraftBook} from '../cart/useCartDraftBook';
 import { CustomerOrder } from './CustomerOrder';
@@ -38,6 +37,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const [query,setQuery]=useState('');
  const [search,setSearch]=useState('');
  const [handover,setHandover]=useState<'delivery'|'pickup'>();
+ const [storeFilter,setStoreFilter]=useState<number>();
  const draft=query.trim();
  const invalid=!!draft&&!validCustomerOrderSearch(draft);
  const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
@@ -47,6 +47,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const refreshItemRemoval=useCallback((outcome:ItemRemovalOutcome)=>{
   setItemRemovalNotice(outcome);setRetry(n=>n+1);
  },[]);
+ const [rescheduleDecision,setRescheduleDecision]=useState<{id:number;accepted:boolean}>();
+ const recordRescheduleDecision=useCallback((id:number,accepted:boolean)=>setRescheduleDecision({id,accepted}),[]);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
  const key=`${filter}:${handover??'all'}:${before??'newest'}:${search}:${retry}:${actions.version}`;
@@ -85,6 +87,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   ?Object.values(book.drafts.stores).filter(cart=>Object.keys(cart).length>0).length
   :0;
  const page=current&&current!=='unavailable'?current:undefined;
+ const pageStores=page?Array.from(new Map(page.items.map(o=>[o.storeId,`المتجر #${o.storeId}`])).entries()):[];
+ const visibleItems=page?(storeFilter===undefined?page.items:page.items.filter(o=>o.storeId===storeFilter)):[];
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
   <PageTitle>طلباتي</PageTitle>
@@ -96,24 +100,28 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <BasketReminderManage client={client} session={session} scope={scope} busy={busy}/>
   <BasketReminderHistory client={client} session={session} busy={busy} onOpen={onReminderOpen}/>
-  <Card padding="md" gap="xs" testID="customer-order-lookup">
-   <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
-    returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
-    value={lookup} onChangeText={setLookup} disabled={busy}/>
-   <Button variant="secondary" disabled={busy||orderNumber===null}
-    onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
-  </Card>
   <Row gap="xs" flexWrap="wrap">
-   {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
+   {filters.map(([id,label])=><Button key={id} compact selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
   <Row gap="xs" flexWrap="wrap" testID="customer-order-handover-filter">
    {([['all','كل طرق التسليم'],['delivery','التوصيل'],['pickup','الاستلام من المتجر']] as const).map(([id,label])=>{
     const selected=id==='all'?handover===undefined:handover===id;
-    return <Button key={id} selected={selected} disabled={busy}
-     variant={selected?'tonal':'secondary'} onPress={()=>{setCursors([]);setHandover(id==='all'?undefined:id)}}>{label}</Button>;
+    return <Button key={id} compact selected={selected} disabled={busy}
+     variant={selected?'tonal':'secondary'} onPress={()=>{setCursors([]);setStoreFilter(undefined);setHandover(id==='all'?undefined:id)}}>{label}</Button>;
    })}
   </Row>
+  {pageStores.length>1?<Row gap="xs" flexWrap="wrap" testID="customer-order-store-filter">
+   <Button compact selected={storeFilter===undefined} disabled={busy}
+    variant={storeFilter===undefined?'tonal':'secondary'} onPress={()=>setStoreFilter(undefined)}>كل المتاجر</Button>
+   {pageStores.map(([id,label])=><Button key={id} compact selected={storeFilter===id} disabled={busy}
+    variant={storeFilter===id?'tonal':'secondary'} onPress={()=>setStoreFilter(id)}>{label}</Button>)}
+  </Row>:null}
+  <Stack gap="xs">
+   <Field label="البحث في طلبات الحالة" value={query} maxLength={80} onChangeText={setQuery}/>
+   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
+   {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
+  </Stack>
   {current===undefined&&!invalid?<Stack gap="sm">
    <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
    <SkeletonCard lines={3}/>
@@ -124,25 +132,30 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   </Banner>:null}
   {page?.items.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>} role="status"
    title={search?'لا توجد طلبات مطابقة للبحث.':before===undefined?(filters.find(([id])=>id===filter)?.[2]??'لا توجد طلبات بعد.'):'لا توجد طلبات أقدم في هذه الصفحة.'}/>:null}
-  <Stack gap="xs">
-   <Field label="البحث في طلبات الحالة" value={query} maxLength={80} onChangeText={setQuery}/>
-   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
-   {invalid?<Body role="alert" color="warning">استخدم حتى ٨ كلمات للبحث.</Body>:null}
-  </Stack>
-  {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
+  {visibleItems.map(order=><Card key={order.id} padding="md" gap="sm" testID={`customer-history-order-${order.id}`}>
+  {rescheduleDecision?.id===order.id?<Banner tone="info" role="status">
+   <Body>{rescheduleDecision.accepted?'تم قبول الموعد البديل وتحديث الطلب.':'تم رفض الموعد البديل.'}</Body>
+   <Button variant="ghost" onPress={()=>setRescheduleDecision(undefined)}>إغلاق الإشعار</Button>
+  </Banner>:null}
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} client={client} session={session} order={order} send={send} busy={busy||actions.busy}
-    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder}/>
+    actionPending={!actions.ready||actions.commands.some(a=>a.orderId===order.id)} onAction={actions.start} onChanged={refreshItemRemoval} onRefresh={refreshOrder} onRescheduleDecision={recordRescheduleDecision}/>
    {scope&&order.status==='completed'&&order.deliveryStatus==='delivered'?
     <CustomerCaptainTip key={`${scope}:delivery:${order.id}`} client={client} session={session} scope={scope} kind="delivery" id={order.id}/>:null}
-   {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
-    <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
-   <OrderConversation client={client} session={session} orderId={order.id} canSend={!actions.busy&&['pending','accepted','ready'].includes(order.status)}/>
-   <ReorderButton order={order} client={client} scope={scope} book={book} busy={busy||actions.busy}/>
-   <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
-   </Stack>)}
+   <Row gap="xs" flexWrap="wrap">
+    <Button flex={1} compact variant="primary" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
+    <ReorderButton order={order} client={client} scope={scope} book={book} busy={busy||actions.busy}/>
+   </Row>
+   </Card>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">
    {before!==undefined?<Button disabled={busy} variant="ghost" onPress={()=>setCursors(value=>value.slice(0,-1))}>الصفحة الأحدث</Button>:null}
    {next!==undefined?<Button disabled={busy} onPress={()=>setCursors(value=>value.at(-1)===next?value:[...value,next])}>عرض طلبات أقدم</Button>:null}
   </Row>:null}
+  <Card padding="md" gap="xs" testID="customer-order-lookup">
+   <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
+    returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
+    value={lookup} onChangeText={setLookup} disabled={busy}/>
+   <Button variant="secondary" disabled={busy||orderNumber===null}
+    onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
+  </Card>
  </Stack>;
 }

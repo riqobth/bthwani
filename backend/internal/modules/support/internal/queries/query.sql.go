@@ -411,6 +411,30 @@ func (q *Queries) OperatorReviewCaptainAppeal(ctx context.Context, arg OperatorR
 	return result, err
 }
 
+const operatorServiceQueue = `-- name: OperatorServiceQueue :one
+SELECT support.operator_service_queue($1::uuid,$2::bigint,
+ $3::text,$4::text)::jsonb AS result
+`
+
+type OperatorServiceQueueParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState string
+	Service     string
+}
+
+func (q *Queries) OperatorServiceQueue(ctx context.Context, arg OperatorServiceQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorServiceQueue,
+		arg.Subject,
+		arg.BeforeID,
+		arg.FilterState,
+		arg.Service,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const prepareProductReport = `-- name: PrepareProductReport :one
 SELECT support.prepare_product_report($1::uuid,$2::bigint)::jsonb AS result
 `

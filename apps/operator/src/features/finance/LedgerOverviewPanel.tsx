@@ -1,3 +1,4 @@
+import {ShoppingPaymentPolicyPanel} from './ShoppingPaymentPolicyPanel';
 import {AccountReconciliationPanel} from './AccountReconciliationPanel';
 import {AccountingPeriodsPanel} from './AccountingPeriodsPanel';
 import {ProviderReconciliationPanel} from './ProviderReconciliationPanel';
@@ -277,6 +278,7 @@ export function LedgerOverviewPanel({
       <Link to={operatorDestination('ledger', undefined, storeId, undefined, 'delivery-funding')}>
         اتفاقيات تمويل التوصيل التجريبية
       </Link>
+      <ShoppingPaymentPolicyPanel {...{client,session,active,onUnauthorized,onForbidden}}/>
       <ShoppingFinanceEvidencePanel key={shoppingEvidenceId??'all'} client={client} session={session} active={active}
        evidenceId={shoppingEvidenceId} focusKey={focusShopping}
        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>

@@ -19,11 +19,24 @@
 | المخزون والجرد | قرارات المقارنة، [Samrim وSambthwani](#samrim-and-sambthwani)، متابعة 131–140 | Fleetbase Pallet، ERPNext |
 | التوزيع والكابتن والنقل | [وصلني](#waslny)، [Samrim وSambthwani](#samrim-and-sambthwani)، إعادة المطابقة الختامية | Fleetbase FleetOps، Namma Yatri |
 | المالية والمرتجعات | إعادة المطابقة الختامية، قرارات المقارنة، [التقرير التاريخي](#historical-product-audit) | Fleetbase Ledger، Formance Ledger، Shopify |
+| حسابات الأعمال وإدارة الشركة | [تدقيق حسابات الأعمال](BUSINESS-ACCOUNTING-AND-COMPANY-AUDIT-2026-12-30.ar.md)، [سجل القرارات](../BTHWANI-BUSINESS-ACCOUNTING-DECISIONS.ar.md) | Fleetbase Ledger، ERPNext، Frappe HR، Formance |
+| سهولة دفتر التاجر ومشاركة الكشف | [مراجعة حسابك](BUSINESS-ACCOUNTING-AND-COMPANY-AUDIT-2026-12-30.ar.md#مراجعة-حسابك--2026-12-30)، وصف وصور [حسابك](https://play.google.com/store/apps/details?id=sd.nittero.hisabak) العامة | دكّاني، حسابك. الأدلة العامة تفيد في تصميم الواجهة ولا تثبت الاستعادة أو سلامة المعالجة المالية |
 | العروض والاشتراكات | مراجع دراسة الاشتراكات والجوائز، [توصيل ون](#tawseel-one) | Fleetbase Storefront، Kill Bill، Medusa |
 | تجربة المستخدم والذكاء | [التجربة والذكاء](#experience-and-intelligence)، [Samrim](#samrim-and-sambthwani) | Delivery Plus، Enatega، إرشادات التصميم في العمارة |
 
 تحقق من ملاءمة المرشح وحدود الحقوق قبل أي اعتماد. الأدلة العامة للمنافسين
 تصف السلوك الظاهر فقط، وتظل المراجع التاريخية المقيّدة بالأفكار ضمن هذا القيد.
+
+في مراجعة حسابات الأعمال بتاريخ 2026-12-30 قورنت يومية Fleetbase عند
+`d1e30f194250758d9f5f0388e726211f227b7368` بفاتورة ودفعة ERPNext عند
+`c3b7ded4207641e7eecba7d01aa02d2339099c58` وقسيمة Frappe HR عند
+`d99309338377f583015232ab2fc1a7f9361c18be`، مع وثائق Formance والمطابقة.
+ترد الروابط وحدود المقارنة في التدقيق. نوصي بتكييف السلوك داخل بثواني
+بعد تأهيل دورة صغيرة والحقوق والتكلفة. لم تُشغّل الأنظمة المرجعية ولم يُعتمد
+استيراد شفرتها أو تشغيل خدمة إضافية.
+
+يتوفر [تدقيق توصيل ون الموحد](COMPETITOR-TAWSEELONE.ar.md) ويضم متابعة 2027-01-01
+بحدود المشاهدة والتحليل الثابت ونتيجة التكييف المحلي.
 
 ## إعادة مطابقة الجولة الختامية · 2026-12-28
 
@@ -243,7 +256,7 @@
 | لوحة إيلين | [`COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md`](COMPETITOR-ELLEEN-MERCHANT-2026-12-21.ar.md) |
 | كيو | [`COMPETITOR-Q-2026-12-21.ar.md`](COMPETITOR-Q-2026-12-21.ar.md) |
 | شوالك | [`COMPETITOR-SHEWALAK-2026-12-21.ar.md`](COMPETITOR-SHEWALAK-2026-12-21.ar.md) |
-| توصيل ون | [`COMPETITOR-TAWSEELONE-2026-12-21.ar.md`](COMPETITOR-TAWSEELONE-2026-12-21.ar.md) |
+| توصيل ون | [`COMPETITOR-TAWSEELONE.ar.md`](COMPETITOR-TAWSEELONE.ar.md) |
 | وصلني | [`COMPETITOR-WASLNY-2026-12-22.ar.md`](COMPETITOR-WASLNY-2026-12-22.ar.md) |
 | Samrim وSambthwani | [`REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md`](REFERENCE-SAMRIM-SAMBTHWANI-2026-12-21.ar.md) |
 | التجربة والذكاء | [`UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md`](UX-INTELLIGENCE-REVIEW-2026-12-26.ar.md) |

@@ -121,6 +121,16 @@ func parseMeasuredReturnPage(raw []byte, includeCoupon bool) (httpapi.ReturnPaym
 		if !httpapi.ValidSafeID(row.OrderId) || !httpapi.ValidSafeID(row.ItemId) || !httpapi.ValidSafeID(row.StoreId) {
 			return page, false
 		}
+		if preview := row.RefundAllocationPreview; preview != nil {
+			a := row.PaymentAllocation
+			if row.PaymentState != "settled" || a == nil || a.WalletMinor <= 0 || a.CashMinor <= 0 ||
+				preview.AmountMinor <= 0 || preview.AmountMinor > row.OrderTotalMinor ||
+				preview.WalletMinor < 0 || preview.WalletMinor > a.WalletMinor ||
+				preview.CashMinor < 0 || preview.CashMinor > a.CashMinor ||
+				preview.WalletMinor+preview.CashMinor != preview.AmountMinor {
+				return page, false
+			}
+		}
 		if len(source.Items[i].MeasuredQuantity) == 0 {
 			continue
 		}

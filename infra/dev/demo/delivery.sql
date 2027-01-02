@@ -36,10 +36,10 @@ BEGIN
         INSERT INTO identity.identity_links VALUES (reviewer,7103);
         INSERT INTO operators.operators VALUES (7103,7103,'active');
         SELECT id INTO category_id FROM merchants.discovery_categories
-          WHERE name_ar='فئة مخبز التجربة المحلية' AND destination='stores' AND active;
+          WHERE name_ar='المخابز التجريبية' AND destination='stores' AND active;
         IF category_id IS NULL THEN
             category_receipt := merchants.manage_discovery_category(reviewer,0,gen_random_uuid(),NULL,
-                jsonb_build_object('nameAr','فئة مخبز التجربة المحلية','destination','stores',
+                jsonb_build_object('nameAr','المخابز التجريبية','destination','stores',
                     'icon','bakery','sortOrder',10,'active',true));
             IF jsonb_typeof(category_receipt) IS DISTINCT FROM 'object' THEN
                 RAISE EXCEPTION 'Demo discovery category creation failed';
@@ -80,7 +80,7 @@ BEGIN
         area_id := geography.create_service_area(reviewer,city_id,'منطقة تجربة التوصيل');
         IF city_id <= 0 OR area_id <= 0 OR
            merchants.set_store_availability_with_city(merchant,shop,1,true,'',true,true,
-             NULL,NULL,NULL,ARRAY[area_id],false,true,city_id,'delivery_only') <> 2 THEN
+             NULL,NULL,NULL,ARRAY[area_id],true,true,city_id,'delivery_only') <> 2 THEN
             RAISE EXCEPTION 'Demo destination approval failed';
         END IF;
         purchase := commerce.create_order_with_pin(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],

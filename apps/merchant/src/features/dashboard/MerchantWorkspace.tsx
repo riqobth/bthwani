@@ -4,12 +4,13 @@ import { DevicePrivacyGate, DevicePrivacyProvider } from '@bthwani/ui/device-pri
 import { useDesignAppearance } from '@bthwani/ui/theme';
 import { productClient as merchantClient, ServiceError, type ActiveServiceArea, type CatalogItem, type Session, type Store } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-system';
-import { Banner, Body, Button, Field, Loading, SectionTitle, Stack, Title } from '@bthwani/ui/components';
-import { nativeDevelopmentSession } from '@bthwani/ui/dev-session';
+import { Banner, Body, Button, Field, Loading, Row, SectionTitle, Stack, Title } from '@bthwani/ui/components';
+import { developmentLoginCredentials,nativeDevelopmentSession,useDevelopmentAutoLogin } from '@bthwani/ui/dev-session';
 import { EnrollmentPanel, performEnrollment, readAccount, type AccountState, type EnrollmentAction } from '@bthwani/ui/enrollment';
 import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui/push-devices';
 import { ForegroundAlertMonitor } from '@bthwani/ui/foreground-alerts';
 import { OrderNotifications, clearOrderConversationDrafts } from '@bthwani/ui/order-conversation';
+import { ReservationNotifications } from '@bthwani/ui/reservation-notifications';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import { LotExpiryNotifications } from '../inventory/LotExpiryNotifications';
 import { ReorderNotifications } from '@bthwani/ui/reorder-notifications';
@@ -37,7 +38,6 @@ import {useMerchantNotifications} from './useMerchantNotifications';
 import { StaffWorkspace } from '../staff/StaffWorkspace';
 import {readWorkspaceAccess,type WorkspaceAccess} from '../staff/workspace-access';
 import { StoreInvitationInbox } from '../staff/StoreInvitationInbox';
-import { StoreTransferInbox } from '../stores/ownership/StoreTransferInbox';
 import { MerchantWorkspaceSections } from './MerchantWorkspaceSections';
 import type { StoreSettingsSection } from './StoreSettingsNavigation';
 import { useStoreOrderSummary } from './useStoreOrderSummary';
@@ -123,6 +123,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    throw e;
   }
  }, [isWeb]);
+ const automaticCredentials=useMemo(()=>developmentLoginCredentials('merchant'),[]);
  const [password, setPassword] = useState('');
  const [session, setSession] = useState<Session | null>(initial);
  const [personalOpen, setPersonalOpen] = useState(false);
@@ -149,6 +150,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const [stores, setStores] = useState<Store[]>([]);
  const [account, setAccount] = useState<AccountState>(undefined);
  const [selected, setSelected] = useState<Store | null>(null);
+ const [reservationEligibility, setReservationEligibility] = useState<{storeId:number;eligible:boolean;shoppingEnabled:boolean;hasHistory:boolean}|null>(null);
+ const [pendingReservationCount, setPendingReservationCount] = useState<number>(0);
  const [inquiryRequest,setInquiryRequest]=useState<{storeId:number;id:number;revision:number}>();
  // biome-ignore lint/correctness/useExhaustiveDependencies: A pending thread belongs to the selected Store and session.
  useEffect(()=>{setInquiryRequest(undefined)},[selected?.id,session]);
@@ -166,11 +169,12 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const autoSelected = useRef<string | null>(null);
  const preferredStore = useRef<number | null>(null);
  const [query, setQuery] = useState('');
- const [busy, setBusy] = useState(isWeb);
+ const [busy, setBusy] = useState(isWeb||(!initial&&!retryLogout&&!!automaticCredentials));
  const [error, setError] = useState('');
  const [logoutPending, setLocalLogout] = useState(retryLogout);
  const [storeScopeFence] = useState(createStoreScopeFence);
  const selectionRead = useRef(0);
+ const automaticLoginAttempt=useRef(false);
  const mounted = useRef(true);
  useEffect(() => {
   mounted.current = true;
@@ -202,6 +206,34 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   if ((next === 'overview' && rawSectionRef.current === undefined) || rawSectionRef.current === next) return;
   router.setParams({section: next === 'overview' ? undefined : next});
  }, []);
+ const reservationEligible=!!selected&&reservationEligibility?.storeId===selected.id&&(reservationEligibility.eligible||reservationEligibility.hasHistory);
+ const reservationEligibilityLoading=!!selected&&(access.get(selected.id)==='owner'||access.get(selected.id)==='manager')&&reservationEligibility?.storeId!==selected.id;
+ const shoppingEnabled = !(selected && reservationEligibility?.storeId === selected.id && !reservationEligibility.shoppingEnabled);
+ useEffect(()=>{
+  let live=true;
+  const storeId=selected?.id;
+  const role=storeId===undefined?undefined:access.get(storeId);
+  setReservationEligibility(null);
+  setPendingReservationCount(0);
+  if(!client||!session||storeId===undefined||(role!=='owner'&&role!=='manager'))return ()=>{live=false;};
+  void client.merchantReservationWorkspace(session,storeId).then(workspace=>{
+   if(live)setReservationEligibility({storeId,eligible:workspace.eligible,shoppingEnabled:workspace.shoppingEnabled,hasHistory:workspace.reservations.length>0||workspace.offers.length>0});
+  },()=>{if(live)setReservationEligibility({storeId,eligible:false,shoppingEnabled:true,hasHistory:false});});
+  return ()=>{live=false;};
+ },[client,session,selected?.id,access]);
+ useEffect(()=>{
+  let live=true;
+  const storeId=selected?.id;
+  if(!client||!session||storeId===undefined||!reservationEligible){setPendingReservationCount(0);return ()=>{live=false;};}
+  void client.merchantReservationAttention(session,storeId).then(res=>{
+   if(live)setPendingReservationCount(res.pendingCount);
+  },()=>{if(live)setPendingReservationCount(0);});
+  return ()=>{live=false;};
+ },[client,session,selected?.id,reservationEligible]);
+ useEffect(()=>{
+  if(section==='reservations'&&reservationEligibility?.storeId===selected?.id&&!reservationEligible)setSection('overview');
+  if(!shoppingEnabled&&['catalog','captains'].includes(section))setSection('overview');
+ },[section,selected?.id,reservationEligibility?.storeId,reservationEligible,shoppingEnabled,setSection]);
 
  const clearCatalogAccess = useCallback(() => {
   setItems(null); setStockDetail(null); setCatalogStockRequest(null);
@@ -311,6 +343,9 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
   setWallets: finance.setWallets, listWorkspaces, setStores, setSelected, setQuery, setIdentifier, refresh, restoreWork, explain, retain, rememberEdit,
  });
 
+ const rememberAutomaticSession=useCallback((signedIn:Session)=>{remember(signedIn);setSession(signedIn)},[remember]);
+ const automaticLoginFailure=useCallback(()=>setError('تعذّر تسجيل الدخول بالحساب التجريبي. تحقّق من اتصال بيئة التطوير.'),[]);
+
  async function loadAccount(s: Session) {
   if (!client) return;
   const current = captureSelection();
@@ -326,6 +361,14 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
    if (current()) await restoreWork(s, rows);
   } catch (error) {if (current()) throw error;}
  }
+ const acceptAutomaticSession=async(signedIn:Session)=>{
+  rememberAutomaticSession(signedIn);
+  setIdentifier('');
+  try{await loadAccount(signedIn)}catch{setError('تعذّر تحميل بيانات الحساب التجريبي.')}
+ };
+ useDevelopmentAutoLogin('merchant',client,session,!retryLogout&&!automaticLoginAttempt.current&&(!isWeb||restoreState==='done'),
+  acceptAutomaticSession,setBusy,automaticLoginFailure);
+
  async function signIn(register = false) {
   if (!client || busy) return;
   setBusy(true); setError(''); clearData(); setAccount(undefined); finance.clearWallets(); setQuery('');
@@ -432,6 +475,7 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  }
  async function logout() {
   if (!client || !session || busy) return;
+  automaticLoginAttempt.current=true;
   setBusy(true); setError(''); clearData(); setQuery(''); setLogoutPending(true); draftOps.setPending(null);
   setAccount(undefined); finance.clearWallets();
   clearOrderConversationDrafts(); storedSession.remember(null);
@@ -452,6 +496,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  const header = session && !logoutPending ? (
   <MerchantHeader
    wide={wide} stores={stores} selected={selected} busy={busy} hasNotifications={hasNotifications}
+   reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled}
+   onSelectSection={selected && access.get(selected.id)==='owner' ? next => {setWalletScope(undefined); setSection(next);} : undefined}
    onSelect={id => {setWalletScope(undefined); switchStore(id);}}
    onManage={() => {setWalletScope(undefined); switchStore(0);}}
    onSecurity={() => setSecurityOpen(true)} onPersonalAppearance={() => setPersonalOpen(true)}
@@ -462,6 +508,8 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
     <OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
      onOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id)}}
      onMessageOpen={id=>{close();setSection('orders');void orderOps.refreshOrders('all',[],false,id,true)}} />
+    {reservationEligible ? <ReservationNotifications client={client} session={session} storeId={selected.id} busy={busy}
+     onOpen={()=>{close();setSection('reservations')}} /> : null}
     <InquiryNotifications client={client} session={session} storeId={selected.id} busy={busy} onOpen={(storeId,id)=>{
      if(storeId!==selected.id)return;
      setInquiryRequest(previous=>({storeId,id,revision:(previous?.revision??0)+1}));close();setSection('inquiries');
@@ -475,81 +523,92 @@ function MerchantScreen({edit, rememberEdit, identifier, setIdentifier, initial,
  ) : null;
  // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop.
  const enrollment=![...access.values()].some(role=>role!=='owner')?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null;
- const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending + orderSummary.summary.accepted + orderSummary.summary.ready : 0;
+ const pendingOrderCount = orderSummary.summary ? orderSummary.summary.pending : 0;
 
  return (
   <DevicePrivacyGate onRecover={logout}>
   <Stack flex={1} background="canvas">
    {session && client && !logoutPending && (!selected||access.get(selected.id)==='owner') && [...access.values()].includes('owner') ? <PushDeviceRegistration appRole="merchant" client={client} session={session} /> : null}
    {session && client && selected && access.get(selected.id)==='owner' && !logoutPending ? <ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id} /> : null}
-   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow: 1, justifyContent: session ? 'flex-start' : 'center'}}>
-    <Stack width="100%" maxWidth={session ? undefined : layout.workspace.splitAuthWidth} alignSelf="center" padding={session ? (wide ? 'xl' : 'md') : (wide ? 'xxl' : 'lg')} gap={session ? 'lg' : 'xl'}>
+   {session && !logoutPending && account && client ? (
+    <Stack flex={1} width="100%" maxWidth={wide ? 1360 : undefined} alignSelf="center" padding={wide ? 'md' : 'sm'} gap="sm">
      <PwaInstall label="تثبيت بثواني للتجار" />
-     {!session ? <Stack gap="sm"><Title>بثواني للأعمال</Title><Body>سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body></Stack> : null}
-     <Stack gap="lg" padding={session ? 'none' : wide ? 'xl' : 'lg'} borderWidth={session ? 0 : 1} borderColor="border" radius={session ? 'none' : 'card'}>
-      {!client ? <Body>عناوين الخدمات غير مضبوطة أو غير آمنة.</Body> :
-       restoreState === 'checking' ? <Body>جارٍ التحقق من الجلسة.</Body> :
-       restoreState === 'unavailable' ? <Stack gap="md">
-        <Body accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
-        <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
-       </Stack> :
-       !session ? <MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier} setPassword={setPassword} busy={busy} onSignIn={signIn} /> :
-       <Stack gap="lg">
-        {!logoutPending ? (<>
-         {enrollment}
-         {account?.merchantState==='active'&&client&&session?<StoreTransferInbox key={'transfer:'+account.personId} client={client} session={session} disabled={busy}/>:null}
-         {account&&client&&session?<StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>:null}
-        </>) : null}
-        {!logoutPending && account ? <Stack gap="lg">
-         <Stack flexDirection={wide ? 'row' : 'column'} minHeight={wide ? Math.max(480, height - 40) : undefined} gap="lg">
-          {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} /> : <StoreChooserNavigation />) : null}
-          <Stack {...(wide ? {flex: 1} : {})} gap="lg">
-           {header}
-           {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && client && session && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
-            <Button variant="ghost" onPress={() => setWalletScope(undefined)}>{walletScope.view === 'wallet' ? 'إغلاق تغيير المحفظة' : 'إغلاق السحب'}</Button>
-            {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}
-           </Stack> : selected&&access.get(selected.id)!=='owner' ? (
-            <StaffWorkspace key={selected.id+':'+access.get(selected.id)} client={client} session={session}
-             store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy}/>
-           ) : selected ? (
-            <MerchantWorkspaceSections
-             client={client} session={session} selected={selected} section={section}
-             inquiryRequest={inquiryRequest?.storeId===selected.id?inquiryRequest:undefined}
-             settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
-             wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}
-             onReloadWorkspace={() => void detail(selected.id, true)}
-             profile={storeOps.profile} onProfileChange={next => {const scope = client?.context(session); if (scope) rememberEdit({scope, id: selected.id, profile: next}); storeOps.setProfile(next); setNotice('');}}
-             onSaveProfile={storeOps.saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={storeOps.reloadActiveServiceAreas}
-             availabilityOps={availabilityOps} onReadBranches={storeOps.readBranches} onSaveBranch={storeOps.saveBranch}
-             items={items} catalogStockRequest={catalogStockRequest} onStockRequestHandled={() => setCatalogStockRequest(null)}
-             stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
-             catalog={catalog} orderSummary={orderSummary} orderOps={orderOps}
-             onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
-             onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
-             wallets={finance.wallets} walletState={finance.walletState} onRefreshWallets={finance.refreshWallets}
-             agreements={finance.agreements} agreementFailure={finance.agreementFailure} onLoadAgreements={finance.loadAgreements} onConsentAgreement={finance.consentAgreement}
-             onClearAgreementAccess={finance.clearAgreementAccess} captains={storeOps.captains} onSetStoreCaptain={storeOps.setStoreCaptain}
-            />
-           ) : <>
-            <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error} onQueryChange={value => {setQuery(value); clearSelection();}} onSelect={detail} />
-            {account.merchantState === 'active' && supportsMerchantRequestId() && (![...access.values()].some(role=>role!=='owner')||[...access.values()].includes('owner')) ? <Stack gap="sm" maxWidth={wide ? 480 : undefined}>
-             <SectionTitle>متجر جديد</SectionTitle>
-             <Field aria-label="اسم المتجر الجديد" value={draftOps.pending?.name ?? draftOps.draftName} onChangeText={draftOps.setDraftName} maxLength={100} disabled={busy || !!draftOps.pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={() => {if (!busy && draftOps.canCreate && (draftOps.pending || draftOps.draftName.trim())) void draftOps.createDraft();}} />
-             <Button variant="primary" disabled={busy || !draftOps.canCreate || (!draftOps.pending && !draftOps.draftName.trim())} onPress={draftOps.createDraft}>{draftOps.pending ? 'إعادة تأكيد الطلب نفسه' : 'إنشاء مسودة'}</Button>
-            </Stack> : account.merchantState === 'active' ? <Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body> : null}
-           </>}
-          </Stack>
-         </Stack>
-         {selected && notice ? <Banner tone="success">{notice}</Banner> : null}
-        </Stack> : null}
-        <MerchantAccountModals logoutPending={logoutPending} client={client} session={session} personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={() => setPersonalOpen(false)} onPersonalBusyChange={setPersonalSaving} securityOpen={securityOpen} onCloseSecurity={() => setSecurityOpen(false)} pendingSwitch={pendingSwitch} onConfirmSwitch={performSwitch} onCancelSwitch={() => setPendingSwitch(null)} />
-       </Stack>}
-      {busy ? <Loading aria-label="جارٍ التحميل" /> : null}
-      {error ? <Banner tone="warning">{error}</Banner> : null}
+     {enrollment}
+     <Stack flex={1} flexDirection={wide ? 'row' : 'column'} gap="md" width="100%">
+      {wide&&(!selected||access.get(selected.id)==='owner') ? (selected ? <WorkspaceNavigation key={account.personId} personId={account.personId} section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : <StoreChooserNavigation />) : null}
+      <Stack flex={1} gap="sm">
+       {header}
+       <ScrollView style={{flex: 1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap: 12, paddingBottom: wide ? 24 : 16}}>
+        {(!selected || access.get(selected.id) !== 'owner' || section === 'staff') ? (
+         <Row gap="sm" flexWrap="wrap">
+          <StoreInvitationInbox key={'invitation:'+account.personId} client={client} session={session} disabled={busy} onChanged={()=>void refresh()}/>
+         </Row>
+        ) : null}
+        {account.merchantState === 'active' && (!selected?[...access.values()].includes('owner'):access.get(selected.id)==='owner') && walletScope?.client === client && walletScope.session === session ? <Stack gap="md">
+         <Button variant="ghost" onPress={() => setWalletScope(undefined)}>{walletScope.view === 'wallet' ? 'إغلاق تغيير المحفظة' : 'إغلاق السحب'}</Button>
+         {walletScope.view === 'wallet' ? <WalletChangePanel key={walletScope.scope} scope={walletScope.scope} walletOwner="merchant" client={client} session={session} /> : <MerchantPayoutPanel key={walletScope.scope} scope={walletScope.scope} client={client} session={session} />}
+        </Stack> : selected&&access.get(selected.id)!=='owner' ? (
+         <StaffWorkspace key={selected.id+':'+access.get(selected.id)} client={client} session={session}
+          store={selected} access={access.get(selected.id)} onRefresh={()=>void refresh()} busy={busy} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled}/>
+        ) : selected ? (
+         <MerchantWorkspaceSections
+          client={client} session={session} selected={selected} section={section} reservationEligible={reservationEligible} reservationEligibilityLoading={reservationEligibilityLoading} shoppingEnabled={shoppingEnabled} pendingReservationCount={pendingReservationCount}
+          inquiryRequest={inquiryRequest?.storeId===selected.id?inquiryRequest:undefined}
+          settingsSection={settingsSection} onChangeSettingsSection={setSettingsSection} onSetSection={setSection}
+          wide={wide} busy={busy} logoutPending={logoutPending} workspaceIncomplete={workspaceIncomplete}
+          onReloadWorkspace={() => void detail(selected.id, true)}
+          profile={storeOps.profile} onProfileChange={next => {const scope = client?.context(session); if (scope) rememberEdit({scope, id: selected.id, profile: next}); storeOps.setProfile(next); setNotice('');}}
+          onSaveProfile={storeOps.saveProfile} activeServiceAreas={activeServiceAreas} onReloadAreas={storeOps.reloadActiveServiceAreas}
+          availabilityOps={availabilityOps} onReadBranches={storeOps.readBranches} onSaveBranch={storeOps.saveBranch}
+          items={items} catalogStockRequest={catalogStockRequest} onStockRequestHandled={() => setCatalogStockRequest(null)}
+          stockDetail={stockDetail} onCloseStock={() => setStockDetail(null)}
+          catalog={catalog} orderSummary={orderSummary} orderOps={orderOps}
+          onOpenCatalog={openCatalog} onClearCatalogAccess={clearCatalogAccess} onRefreshOrderStock={refreshOrderStock}
+          onRefreshIntake={storeOps.refreshIntake} rawSectionIsOverview={() => !rawSectionRef.current || rawSectionRef.current === 'overview'}
+          wallets={finance.wallets} walletState={finance.walletState} onRefreshWallets={finance.refreshWallets}
+          agreements={finance.agreements} agreementFailure={finance.agreementFailure} onLoadAgreements={finance.loadAgreements} onConsentAgreement={finance.consentAgreement}
+          onClearAgreementAccess={finance.clearAgreementAccess} captains={storeOps.captains} onSetStoreCaptain={storeOps.setStoreCaptain}
+         />
+        ) : <>
+         <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error} onQueryChange={value => {setQuery(value); clearSelection();}} onSelect={detail} />
+         {account.merchantState === 'active' && supportsMerchantRequestId() && (![...access.values()].some(role=>role!=='owner')||[...access.values()].includes('owner')) ? <Stack gap="sm" maxWidth={wide ? 480 : undefined}>
+          <SectionTitle>متجر جديد</SectionTitle>
+          <Field aria-label="اسم المتجر الجديد" value={draftOps.pending?.name ?? draftOps.draftName} onChangeText={draftOps.setDraftName} maxLength={100} disabled={busy || !!draftOps.pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={() => {if (!busy && draftOps.canCreate && (draftOps.pending || draftOps.draftName.trim())) void draftOps.createDraft();}} />
+          <Button variant="primary" disabled={busy || !draftOps.canCreate || (!draftOps.pending && !draftOps.draftName.trim())} onPress={draftOps.createDraft}>{draftOps.pending ? 'إعادة تأكيد الطلب نفسه' : 'إنشاء مسودة'}</Button>
+         </Stack> : account.merchantState === 'active' ? <Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body> : null}
+        </>}
+        {selected && notice ? <Banner tone="success">{notice}</Banner> : null}
+        {busy ? <Loading aria-label="جارٍ التحميل" /> : null}
+        {error ? <Banner tone="warning">{error}</Banner> : null}
+       </ScrollView>
+      </Stack>
      </Stack>
+     <MerchantAccountModals logoutPending={logoutPending} client={client} session={session} personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={() => setPersonalOpen(false)} onPersonalBusyChange={setPersonalSaving} securityOpen={securityOpen} onCloseSecurity={() => setSecurityOpen(false)} pendingSwitch={pendingSwitch} onConfirmSwitch={performSwitch} onCancelSwitch={() => setPendingSwitch(null)} />
     </Stack>
-   </ScrollView>
-   {selected && access.get(selected.id)==='owner' && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} /> : null}
+   ) : (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow: 1, justifyContent: session ? 'flex-start' : 'center'}}>
+     <Stack width="100%" maxWidth={session ? (wide ? 1280 : undefined) : layout.workspace.splitAuthWidth} alignSelf="center" padding={session ? (wide ? 'xl' : 'md') : (wide ? 'xxl' : 'lg')} gap={session ? 'lg' : 'xl'}>
+      <PwaInstall label="تثبيت بثواني للتجار" />
+      {!session ? <Stack gap="sm"><Title>بثواني للأعمال</Title><Body>سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body></Stack> : null}
+      <Stack gap="lg" padding={session ? 'none' : wide ? 'xl' : 'lg'} borderWidth={session ? 0 : 1} borderColor="border" radius={session ? 'none' : 'card'}>
+       {!client ? <Body>عناوين الخدمات غير مضبوطة أو غير آمنة.</Body> :
+        restoreState === 'checking' ? <Body>جارٍ التحقق من الجلسة.</Body> :
+        restoreState === 'unavailable' ? <Stack gap="md">
+         <Body accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
+         <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
+        </Stack> :
+        !session ? busy&&automaticCredentials?<Body>جارٍ الدخول إلى حساب التطوير التجريبي...</Body>:<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier} setPassword={setPassword} busy={busy} onSignIn={signIn} /> :
+        <Stack gap="lg">
+         {!logoutPending ? enrollment : null}
+         <MerchantAccountModals logoutPending={logoutPending} client={client} session={session} personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={() => setPersonalOpen(false)} onPersonalBusyChange={setPersonalSaving} securityOpen={securityOpen} onCloseSecurity={() => setSecurityOpen(false)} pendingSwitch={pendingSwitch} onConfirmSwitch={performSwitch} onCancelSwitch={() => setPendingSwitch(null)} />
+        </Stack>}
+       {busy ? <Loading aria-label="جارٍ التحميل" /> : null}
+       {error ? <Banner tone="warning">{error}</Banner> : null}
+      </Stack>
+     </Stack>
+    </ScrollView>
+   )}
+   {selected && access.get(selected.id)==='owner' && !wide && !logoutPending ? <WorkspaceNavigation section={section} onChange={next => {setWalletScope(undefined); setSection(next);}} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount} pendingReservationCount={pendingReservationCount} reservationEligible={reservationEligible} shoppingEnabled={shoppingEnabled} /> : null}
   </Stack>
   </DevicePrivacyGate>
  );

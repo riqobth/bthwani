@@ -95,6 +95,9 @@ class ProductScopeTests(unittest.TestCase):
     def test_ci_test_changes_select_tooling(self):
         self.assertEqual(select_scopes("pull_request", "", ["infra/ci/test_scope.py"]), {"tooling"})
         self.assertEqual(select_scopes("pull_request", "", ["infra/ci/scope.py"]), set(SCOPES))
+        for path in ("tools/ci-coverage.py", "sonar-project.properties"):
+            with self.subTest(path=path):
+                self.assertEqual(select_scopes("pull_request", "", [path]), set(SCOPES))
 
     def test_main_and_merge_queue_run_all_scopes(self):
         for event in ("push", "merge_group"):

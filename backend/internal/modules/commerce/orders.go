@@ -36,6 +36,12 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 			latitude: row.DeliveryLatitude, longitude: row.DeliveryLongitude,
 		})
+		if row.OnTheWayRequest != "" {
+			if !httpapi.ValidTextField(row.OnTheWayRequest, 300) {
+				return nil, errors.New("invalid on-way request")
+			}
+			order.OnTheWayRequest = &row.OnTheWayRequest
+		}
 		if row.Gift != nil {
 			var gift httpapi.OrderGift
 			if err := json.Unmarshal(row.Gift, &gift); err != nil ||
@@ -44,6 +50,10 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 			}
 			order.Gift = &gift
 			order.GiftReceiptAvailable = &row.GiftReceiptAvailable
+		}
+		if row.DeliveryReschedulePending {
+			pending := true
+			order.DeliveryReschedulePending = &pending
 		}
 		if row.ItemRemovalPending {
 			pending := true

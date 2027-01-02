@@ -3,7 +3,7 @@ INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (936001),(936002)
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('00000000-0000-4000-8000-000000936002',936002),('00000000-0000-4000-8000-000000936003',936003);
 INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (936003,936003,'active');
-INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (936003,true,1);
+INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (936003,true,1,'passenger');
 INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
  VALUES (936010,'YE','Destination verification',true,1,936001);
 INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE

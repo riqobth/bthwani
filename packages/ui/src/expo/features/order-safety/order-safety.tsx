@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react';
-import {AppState} from 'react-native';
+import {AppState,Platform} from 'react-native';
 import type {Session} from '@bthwani/api-client';
 import {Body,Button,Stack} from '../../components/primitives';
 import {readOrderSafety,type SafetyReader} from './order-safety-batch';
@@ -15,8 +15,9 @@ function subscribe(refresh:()=>void){
   const notify=()=>{for(const listener of listeners)listener()};
   const sub=AppState.addEventListener('change',s=>{if(s==='active')notify()});
   const timer=setInterval(()=>{if(AppState.currentState==='active')notify()},30000);
-  if(typeof window!=='undefined')window.addEventListener('focus',notify);
-  stopListening=()=>{sub.remove();clearInterval(timer);if(typeof window!=='undefined')window.removeEventListener('focus',notify)};
+  const browserWindow=Platform.OS==='web'&&typeof window!=='undefined'?window:undefined;
+  browserWindow?.addEventListener('focus',notify);
+  stopListening=()=>{sub.remove();clearInterval(timer);browserWindow?.removeEventListener('focus',notify)};
  }
  return ()=>{listeners.delete(refresh);if(!listeners.size){stopListening?.();stopListening=undefined}};
 }

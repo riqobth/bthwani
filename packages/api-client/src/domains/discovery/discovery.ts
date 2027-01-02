@@ -3,7 +3,7 @@ import {deliveryRatingOperations} from './delivery-ratings';
 import {productRatingOperations} from './product-ratings';
 import {parseOfferComparison} from './offer-comparison';
 import type { ClientContext } from "../../client-context";
-import type {CreateCityInput,CreateCustomerAddressInput,CreateServiceAreaInput,CustomerAddress,ServiceArea,UpdateCityInput,UpdateCustomerAddressInput,UpdateServiceAreaInput} from '../geography/contracts';
+import type {CreateCityInput,CreateCustomerAddressInput,CreateServiceAreaInput,CustomerAddress,PublicCity,ServiceArea,UpdateCityInput,UpdateCustomerAddressInput,UpdateServiceAreaInput} from '../geography/contracts';
 import type {Offer} from '../catalog/contracts';
 import {parseVariableOffer,type VariableOffer} from '../catalog/measured-quantity';
 import type {Session} from '../identity/contracts';
@@ -15,6 +15,7 @@ import {
 boundedText,
 exactRecord,
 parseCity,
+parsePublicCities,
 parseActiveServiceAreas,
 parseCustomerAddress,
 parseCustomerAddresses,
@@ -232,6 +233,12 @@ export function discoveryOperations(context: ClientContext) {
         const r = await api.GET("/public/service-areas", { signal });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseActiveServiceAreas(r.data);
+      }),
+    listPublicCities: () =>
+      bounded(async (signal): Promise<PublicCity[]> => {
+        const r = await api.GET('/public/cities', { signal, cache: 'no-store' });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parsePublicCities(r.data);
       }),
     listCityOperatingHours: () =>
       bounded(async (signal) => {

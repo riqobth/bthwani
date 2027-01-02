@@ -21,7 +21,8 @@ def verify(execute, database):
           INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
            ('00000000-0000-4000-8000-000000937002',937002),('00000000-0000-4000-8000-000000937003',937003);
           INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (937003,937003,'active');
-          INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (937003,true,1);
+          INSERT INTO fulfillment.captains(person_id,active,availability_revision,service) VALUES (937003,true,1,'passenger');
+          UPDATE fulfillment.captains SET service='passenger' WHERE person_id=937003;
           INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
            VALUES (937010,'YE','Destination race',true,1,937001);
           INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE

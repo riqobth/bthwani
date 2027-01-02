@@ -7,6 +7,7 @@ import {
   type CreateServiceSubscriptionInput,
   ServiceError,
   type Session,
+  type SubscriptionFeatureEntitlement,
   type SubscriptionInvoice,
   type productClient,
 } from '@bthwani/api-client';
@@ -42,7 +43,7 @@ function readValidSubscription(body: CreateServiceSubscriptionInput): boolean {
       const code = char.charCodeAt(0);
       return code < 32 || code === 127;
     }) ||
-    typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency) ||
+    typeof body.currency !== 'string' || !/^(?:[A-Z]{3}|YER-SANAA|YER-ADEN)$/.test(body.currency) ||
     !Number.isSafeInteger(body.priceMinor) || body.priceMinor < 0 ||
     (body.gracePeriodDays !== undefined && (!Number.isInteger(body.gracePeriodDays) || body.gracePeriodDays < 1 || body.gracePeriodDays > 60))) {
     return false;
@@ -99,7 +100,52 @@ export function SubscriptionEntitlementsPanel({
     ? `bthwani.finance.subscription.create.${scope}` : null;
   const [pastDueInvoice, setPastDueInvoice] = useState<SubscriptionInvoice | null>(null);
   const [failureReason, setFailureReason] = useState('');
+  const [featureSub, setFeatureSub] = useState<ServiceSubscription | null>(null);
+  const [features, setFeatures] = useState<SubscriptionFeatureEntitlement[]>([]);
+  const [featuresLoading, setFeaturesLoading] = useState(false);
+  const [featureForm] = Form.useForm();
   const [form] = Form.useForm();
+  const openFeatures = async (sub: ServiceSubscription) => {
+    setFeatureSub(sub);
+    setFeatures([]);
+    setFeaturesLoading(true);
+    try {
+      const list = await client.listSubscriptionFeatureEntitlements(session, sub.id);
+      setFeatures(list);
+    } catch (err) {
+      handleError(err, 'تعذّر تحميل مزايا الباقة.');
+    } finally {
+      setFeaturesLoading(false);
+    }
+  };
+  const saveFeature = async () => {
+    if (!featureSub) return;
+    try {
+      const values = await featureForm.validateFields();
+      const kind = values.kind as SubscriptionFeatureEntitlement['kind'];
+      const payload: SubscriptionFeatureEntitlement = {
+        featureCode: String(values.featureCode).trim(),
+        kind,
+        available: Boolean(values.available),
+        freeQuota: kind === 'toggle' ? null : (values.freeQuota ?? null),
+        usedCount: kind === 'toggle' ? 0 : (values.usedCount ?? 0),
+        overageRateBps: kind === 'metered' ? (values.overageRateBps ?? null) : null,
+        overageUnitMinor: kind === 'metered' && values.overageUnitMinor != null ? values.overageUnitMinor : null,
+        overageCurrency: kind === 'metered' && values.overageUnitMinor != null ? (values.overageCurrency ?? featureSub.currency) : null,
+      };
+      setBusyKey(`feature-${featureSub.id}`);
+      await client.upsertSubscriptionFeatureEntitlement(session, featureSub.id, payload);
+      const list = await client.listSubscriptionFeatureEntitlements(session, featureSub.id);
+      setFeatures(list);
+      featureForm.resetFields();
+      setNotice({ type: 'success', text: 'تم حفظ استحقاق الميزة.' });
+    } catch (err) {
+      if (err && typeof err === 'object' && 'errorFields' in err) return;
+      handleError(err, 'تعذّر حفظ استحقاق الميزة.');
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   useEffect(() => {
     submitting.current = false;
@@ -375,19 +421,23 @@ export function SubscriptionEntitlementsPanel({
     {
       title: 'إجراءات الاستحقاق',
       key: 'actions',
-      render: (_, r) => {
-        if (r.entitlementState !== 'grace_period') return null;
-        return (
-          <Button
-            size="small"
-            danger
-            loading={busyKey === `suspend-${r.id}`}
-            onClick={() => void handleSuspendExpired(r)}
-          >
-            تعليق بعد انتهاء المهلة
+      render: (_, r) => (
+        <Space wrap size={4}>
+          <Button size="small" onClick={() => void openFeatures(r)}>
+            مزايا الباقة
           </Button>
-        );
-      },
+          {r.entitlementState === 'grace_period' ? (
+            <Button
+              size="small"
+              danger
+              loading={busyKey === `suspend-${r.id}`}
+              onClick={() => void handleSuspendExpired(r)}
+            >
+              تعليق بعد انتهاء المهلة
+            </Button>
+          ) : null}
+        </Space>
+      ),
     },
   ];
 
@@ -449,7 +499,13 @@ export function SubscriptionEntitlementsPanel({
             <Input placeholder="باقة التاجر التجريبية" />
           </Form.Item>
           <Form.Item name="currency" label="العملة" rules={[{ required: true }]}>
-            <Select options={[{ value: 'YER', label: 'YER' }, { value: 'SAR', label: 'SAR' }, { value: 'USD', label: 'USD' }]} />
+            <Select options={[
+              { value: 'YER-SANAA', label: 'ر.ي قديم (YER-SANAA)' },
+              { value: 'YER-ADEN', label: 'ر.ي جديد (YER-ADEN)' },
+              { value: 'YER', label: 'YER' },
+              { value: 'SAR', label: 'SAR' },
+              { value: 'USD', label: 'USD' },
+            ]} />
           </Form.Item>
           <Form.Item name="priceMinor" label="السعر بالوحدة الصغرى" rules={[{ required: true }]}>
             <InputNumber min={0} style={{ width: '100%' }} />
@@ -477,6 +533,69 @@ export function SubscriptionEntitlementsPanel({
             onChange={(e) => setFailureReason(e.target.value)}
             maxLength={240}
           />
+        </Space>
+      </Modal>
+      <Modal
+        title={featureSub ? `مزايا الباقة: ${featureSub.planLabel} (#${featureSub.id})` : 'مزايا الباقة'}
+        open={featureSub !== null}
+        onCancel={() => setFeatureSub(null)}
+        footer={null}
+        width={640}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <Table<SubscriptionFeatureEntitlement>
+            rowKey="featureCode"
+            size="small"
+            loading={featuresLoading}
+            pagination={false}
+            dataSource={features}
+            locale={{ emptyText: <Typography.Text type="secondary">لا توجد مزايا مخصصة مسجلة.</Typography.Text> }}
+            columns={[
+              { title: 'الرمز', dataIndex: 'featureCode', key: 'featureCode' },
+              { title: 'النوع', dataIndex: 'kind', key: 'kind' },
+              { title: 'متاحة', dataIndex: 'available', key: 'available', render: (v: boolean) => v ? 'نعم' : 'لا' },
+              { title: 'الاستخدام / الحصة', key: 'usage', render: (_, f) => f.kind === 'toggle' ? '—' : `${f.usedCount} / ${f.freeQuota ?? '∞'}` },
+              { title: 'التجاوز', key: 'overage', render: (_, f) => f.overageUnitMinor !== null && f.overageCurrency ? formatMoney(f.overageUnitMinor, f.overageCurrency) : '—' },
+            ]}
+          />
+          <Form form={featureForm} layout="vertical" initialValues={{ kind: 'metered', available: true, usedCount: 0, overageCurrency: featureSub?.currency ?? 'YER-SANAA' }}>
+            <Space wrap align="start">
+              <Form.Item name="featureCode" label="رمز الميزة" rules={[{ required: true, min: 2, max: 64 }]}>
+                <Input placeholder="monthly_orders" style={{ width: 170 }} />
+              </Form.Item>
+              <Form.Item name="kind" label="النوع" rules={[{ required: true }]}>
+                <Select style={{ width: 130 }} options={[
+                  { value: 'metered', label: 'بالاستخدام' },
+                  { value: 'capacity', label: 'سعة متزامنة' },
+                  { value: 'toggle', label: 'تفعيل' },
+                ]} />
+              </Form.Item>
+              <Form.Item name="available" label="الحالة" rules={[{ required: true }]}>
+                <Select style={{ width: 110 }} options={[{ value: true, label: 'متاحة' }, { value: false, label: 'موقوفة' }]} />
+              </Form.Item>
+              <Form.Item name="freeQuota" label="الحصة المجانية">
+                <InputNumber min={0} style={{ width: 120 }} />
+              </Form.Item>
+              <Form.Item name="usedCount" label="المستخدم">
+                <InputNumber min={0} style={{ width: 110 }} />
+              </Form.Item>
+              <Form.Item name="overageUnitMinor" label="سعر الوحدة الإضافية">
+                <InputNumber min={0} style={{ width: 140 }} />
+              </Form.Item>
+              <Form.Item name="overageCurrency" label="عملة التجاوز">
+                <Select style={{ width: 140 }} options={[
+                  { value: 'YER-SANAA', label: 'ر.ي قديم' },
+                  { value: 'YER-ADEN', label: 'ر.ي جديد' },
+                  { value: 'YER', label: 'YER' },
+                  { value: 'SAR', label: 'SAR' },
+                  { value: 'USD', label: 'USD' },
+                ]} />
+              </Form.Item>
+            </Space>
+            <Button type="primary" loading={featureSub !== null && busyKey === `feature-${featureSub.id}`} onClick={() => void saveFeature()}>
+              حفظ الميزة
+            </Button>
+          </Form>
         </Space>
       </Modal>
     </Card>

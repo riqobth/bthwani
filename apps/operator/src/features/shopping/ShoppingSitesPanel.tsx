@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Card,Checkbox,Form,Input,List,Space,Switch} from 'antd';
+import {Alert,Button,Card,Checkbox,Form,Input,Listy,Space,Switch} from 'antd';
 import {isNonNilUuid,ServiceError,type productClient,type Session,type ShoppingSite} from '@bthwani/api-client';
 
 type Fields={name:string;domain:string;active:boolean;confirmed?:boolean};
@@ -92,7 +92,10 @@ export function ShoppingSitesPanel({client,session,active,scope}:{client:ReturnT
     <Button loading={busy} onClick={()=>void send(pending,true)}>إعادة محاولة العملية المحفوظة</Button>
    </Space>:null}
    <Button disabled={busy} onClick={()=>{setError('');void load()}}>تحديث المواقع</Button>
-   <List dataSource={sites} renderItem={site=><List.Item actions={[<Button key="edit" disabled={disabled||!authorized} onClick={()=>edit(site)}>تعديل</Button>]}>{site.name} · {site.domain} · {site.active?'نشط':'متوقف'}</List.Item>}/>
+   <Listy items={sites} rowKey="id" virtual={false} itemRender={site=><Space style={{width:'100%',justifyContent:'space-between'}}>
+    <span>{site.name} · {site.domain} · {site.active?'نشط':'متوقف'}</span>
+    <Button disabled={disabled||!authorized} onClick={()=>edit(site)}>تعديل</Button>
+   </Space>}/>
    {editing&&authorized?<Form form={form} layout="vertical" onFinish={save}>
     <Form.Item name="name" label="اسم الموقع" rules={[{required:true,max:80}]}><Input disabled={disabled}/></Form.Item>
     <Form.Item name="domain" label="نطاق الموقع" rules={[{required:true,max:253,pattern:/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/}]}><Input disabled={disabled} placeholder="example.com"/></Form.Item>

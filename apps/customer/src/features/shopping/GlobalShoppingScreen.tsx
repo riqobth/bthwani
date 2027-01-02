@@ -1,7 +1,7 @@
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import {uuid} from 'expo';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {formatMoney,parcelQuoteTimeLabel,ServiceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
+import {formatMoney,parcelQuoteTimeLabel,ServiceError,InsufficientWalletBalanceError,type ActiveServiceArea,type Session,type ShoppingDestinationInput,type ShoppingRequest,type ShoppingSite} from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {controlMetrics} from '@bthwani/design-system';
 import {Banner,Body,Button,Card,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui/components';
@@ -159,24 +159,37 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
   }catch{setBlocked(true);setItems([]);setMessage('تعذر تحديث الطلب. أعد التحقق قبل المتابعة.')}
   finally{writing.current=false;if(alive.current)setBusy(false)}
  }
- async function action(row:ShoppingRequest,kind:'accept'|'cancel'){
+ async function action(row:ShoppingRequest,kind:'accept'|'cancel'|'balance'|'full'){
   if(writing.current)return;
   writing.current=true;readVersion.current++;setBusy(true);setMessage('');
   let uncertain=false;
   try{
-   if(kind==='accept'&&!await verifyDeviceAction()){
+   if(kind!=='cancel'&&!await verifyDeviceAction()){
     setMessage('لم يكتمل تحقق الجهاز. لم يُقبل العرض.');writing.current=false;setBusy(false);return;
    }
-   if(kind==='accept'&&row.quote)await client.acceptShoppingQuote(session,row.id,{revision:row.revision,quoteRevision:row.quote.revision});
-   else if(kind==='cancel')await client.cancelShoppingRequest(session,row.id,row.revision);
-   setMessage(kind==='accept'?'تم قبول العرض.':'تم إلغاء الطلب.');
-  }catch{uncertain=true}
+   if((kind==='accept'||kind==='full')&&row.quote){
+    const total=row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor;
+    await client.acceptShoppingQuote(session,row.id,{revision:row.revision,quoteRevision:row.quote.revision,
+     paymentMode:kind==='full'?'full':'split',amountMinor:kind==='full'?total:row.quote.initialMinor??total});
+   }else if(kind==='balance'&&row.quote){
+    const q=row.quote;
+    await client.payShoppingBalance(session,row.id,{revision:row.revision,amountMinor:q.productMinor+q.internationalShipMinor+q.dutiesFeesMinor+q.localDeliveryMinor-(q.paidMinor??0)});
+   }else if(kind==='cancel')await client.cancelShoppingRequest(session,row.id,row.revision);
+   setMessage(kind==='cancel'?'تم إلغاء الطلب.':kind==='balance'?'تم سداد المتبقي.':'تم قبول العرض وتأكيد الدفعة.');
+  }catch(error){
+   if(error instanceof InsufficientWalletBalanceError){
+    setMessage('رصيد المحفظة غير كافٍ. اشحن المحفظة ثم أعد الدفع.');
+    writing.current=false;setBusy(false);return;
+   }
+   uncertain=true;
+  }
   try{
    const rows=await load(before),current=rows.find(item=>item.id===row.id);
    if(uncertain){
-    const confirmed=kind==='cancel'?current?.state==='cancelled':
-     !!row.quote&&current?.acceptedQuoteRevision===row.quote.revision;
-    setMessage(confirmed?(kind==='accept'?'تم التحقق من قبول العرض.':'تم التحقق من إلغاء الطلب.'):
+    const confirmed=kind==='cancel'?current?.state==='cancelled':kind==='balance'?
+     !!row.quote&&!!current?.quote&&(current.quote.paidMinor??0)>=(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor):
+     !!row.quote&&current?.acceptedQuoteRevision===row.quote.revision&&!!current.quote?.paidMinor;
+    setMessage(confirmed?(kind==='cancel'?'تم التحقق من إلغاء الطلب.':'تم التحقق من الدفع.'):
      'تعذر تأكيد العملية. راجع الحالة المحدثة قبل المحاولة مجددًا.');
    }
   }catch{
@@ -280,10 +293,16 @@ export function GlobalShoppingScreen({client,session,scope,person}:{client:Clien
     <Body>{'الرسوم والضرائب · '+formatMoney(row.quote.dutiesFeesMinor,row.quote.currency)}</Body>
     <Body>{'التوصيل المحلي · '+formatMoney(row.quote.localDeliveryMinor,row.quote.currency)}</Body>
     <Body emphasis="strong">{'الإجمالي · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor,row.quote.currency)}</Body>
+    {row.state==='quoted'&&row.quote.initialMinor!==undefined?<Body>{'المتبقي قبل التوزيع · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor-row.quote.initialMinor,row.quote.currency)}</Body>:null}
     <Body>{'صلاحية العرض بتوقيت اليمن · '+parcelQuoteTimeLabel(row.quote.expiresAt)}</Body>
     <Body>{row.quote.estimatedDeliveryAt?'التسليم المتوقع بتوقيت اليمن · '+parcelQuoteTimeLabel(row.quote.estimatedDeliveryAt):'موعد التسليم غير محدد. يلزم عرض جديد.'}</Body>
     {row.state==='quoted'&&row.destination?<Button variant="primary" disabled={busy||blocked||!row.quote.estimatedDeliveryAt||
-      Date.parse(row.quote.expiresAt)<=Date.now()||Date.parse(row.quote.estimatedDeliveryAt)<=Date.now()} onPress={()=>void action(row,'accept')}>قبول العرض المعروض</Button>:null}
+      Date.parse(row.quote.expiresAt)<=Date.now()||Date.parse(row.quote.estimatedDeliveryAt)<=Date.now()} onPress={()=>void action(row,'accept')}>{'الموافقة ودفع '+formatMoney(row.quote.initialMinor??(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor),row.quote.currency)}</Button>:null}
+    {row.state==='quoted'&&row.quote?.initialMinor&&row.quote.initialMinor<row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor?
+     <Button variant="secondary" disabled={busy||blocked} onPress={()=>void action(row,'full')}>دفع الإجمالي الآن</Button>:null}
+    {row.quote&&row.state!=='draft'&&row.state!=='cancelled'?<Body>{'الدفعة الأولى · '+formatMoney(row.quote.initialMinor??0,row.quote.currency)+' · المدفوع · '+formatMoney(row.quote.paidMinor??0,row.quote.currency)}</Body>:null}
+    {row.state==='received_hub'&&row.quote&&(row.quote.paidMinor??0)<row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor?
+     <Button variant="primary" disabled={busy||blocked} onPress={()=>void action(row,'balance')}>{'دفع المتبقي قبل التوزيع · '+formatMoney(row.quote.productMinor+row.quote.internationalShipMinor+row.quote.dutiesFeesMinor+row.quote.localDeliveryMinor-(row.quote.paidMinor??0),row.quote.currency)}</Button>:null}
    </Stack>:null}
    {['draft','quoted','accepted'].includes(row.state)?<Button variant="secondary" disabled={busy||blocked} onPress={()=>void action(row,'cancel')}>إلغاء الطلب</Button>:null}
   </Stack></Card>)}

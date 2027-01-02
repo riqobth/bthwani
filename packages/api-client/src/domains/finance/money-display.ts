@@ -4,10 +4,17 @@ const currencyGroups: [number, string][] = [
   [3, 'BHD IQD JOD KWD LYD OMR TND'],
   [4, 'CLF UYW'],
 ];
-// ISO 4217 List One, SIX, published 2026-09-17.
-const currencyPrecision = new Map<string, number>(
-  currencyGroups.flatMap(([digits, codes]) => codes.split(' ').map(code => [code, digits] as const))
-);
+// ISO 4217 List One, SIX, published 2026-09-17, plus isolated Yemen regional codes.
+// Owner decision (2027-01-02): Use قديم / جديد consistently (YER-SANAA = قديم, YER-ADEN = جديد).
+const regionalCurrencyLabels = new Map<string, string>([
+  ['YER-SANAA', 'ر.ي قديم'],
+  ['YER-ADEN', 'ر.ي جديد'],
+]);
+const currencyPrecision = new Map<string, number>([
+  ...currencyGroups.flatMap(([digits, codes]) => codes.split(' ').map(code => [code, digits] as const)),
+  ['YER-SANAA', 2],
+  ['YER-ADEN', 2],
+]);
 
 // Display only. Amounts on the wire and in forms remain integer minor units.
 export function formatMoney(minor: number | bigint, currency: string): string {
@@ -21,7 +28,8 @@ export function formatMoney(minor: number | bigint, currency: string): string {
     const scale = 10n ** BigInt(digits);
     const whole = (magnitude / scale).toLocaleString('en-US');
     const fraction = digits ? '.' + (magnitude % scale).toString().padStart(digits, '0') : '';
-    return `${amount < 0n ? '-' : ''}${whole}${fraction} ${currency}`;
+    const label = regionalCurrencyLabels.get(currency) ?? currency;
+    return `${amount < 0n ? '-' : ''}${whole}${fraction} ${label}`;
   } catch {
     return fallback;
   }

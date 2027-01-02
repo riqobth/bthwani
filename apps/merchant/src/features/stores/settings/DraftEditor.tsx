@@ -5,7 +5,7 @@ import { AddressLocation } from '@bthwani/ui/address-location';
 import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { useDesignTheme } from '@bthwani/ui/theme';
 import { parseCoordinatePairInput, type DraftProfile, type DiscoveryCategory, type productClient } from '@bthwani/api-client';
-import { canContinueSetup, firstSetupStep, setupSteps, type SetupStep } from './store-setup';
+import { canContinueSetup, firstSetupStep, setupSteps, type SetupStep, type StoreActivity } from './store-setup';
 
 const labels: Record<SetupStep, string> = {
  identity: 'الهوية', category: 'النشاط والتصنيف', location: 'التواصل والموقع', review: 'المراجعة',
@@ -35,6 +35,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
  const [publishPin, setPublishPin] = useState(false);
  const point = parseCoordinatePairInput(latitude, longitude);
  const [editingReview, setEditingReview] = useState(false);
+ const [activityChoice, setActivityChoice] = useState<StoreActivity>();
  const saving = useRef(false);
  const categories = read?.client === client && read.attempt === attempt ? read.items : undefined;
  const activeIds = categories?.map(category => category.id) ?? [];
@@ -42,13 +43,16 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
  const previous = setupSteps[index - 1];
 
  useEffect(() => {
-  if (!client || locked) return;
+  if (!client) return;
   let live = true;
   void client.publicDiscoveryCategories().then(items => {
-   if (live) setRead({client, attempt, items: items.filter(c => c.active && c.destination === 'stores')});
+   if (live) setRead({client, attempt, items: items.filter(c => c.active && (c.destination === 'stores' || c.destination === 'reservations'))});
   }, () => { if (live) setRead({client, attempt, items: null}); });
   return () => { live = false; };
- }, [client, attempt, locked]);
+ }, [client, attempt]);
+ const category = categories?.find(c => c.id === profile.categoryId);
+ const activityLabel = category?.destination === 'stores' ? 'التسوق والتوصيل'
+  : category?.destination === 'reservations' ? 'العروض والحجوزات' : undefined;
 
  async function next() {
   if (saving.current || busy || !canContinueSetup(step, profile, activeIds) || point === 'invalid') return;
@@ -80,13 +84,22 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
   <Banner tone={profile.stage === 'published' ? 'success' : 'warning'}>
    {profile.stage === 'published' ? 'بيانات المتجر للعرض فقط.' : 'اسحب الطلب لتعديل البيانات قبل إعادة الإرسال.'}
   </Banner>
-  {([['name', 'اسم المتجر'], ['activity', 'التصنيف'], ['city', 'المدينة'], ['address', 'العنوان']] as const)
+  {activityLabel ? <Stack gap="xs"><Body emphasis="strong">النشاط الأساسي</Body><Body>{activityLabel}</Body></Stack> : null}
+  {([['name', 'اسم المتجر'], ['city', 'المدينة'], ['address', 'العنوان']] as const)
    .map(([key, label]) => <Stack key={key} gap="xs"><Body emphasis="strong">{label}</Body><Body>{profile[key] || 'غير محدد'}</Body></Stack>)}
+  <Stack gap="xs"><Body emphasis="strong">التصنيف</Body><Body>{category?.nameAr ?? (profile.activity || 'غير محدد')}</Body></Stack>
   {profile.stage === 'submitted' ? <Button disabled={busy} onPress={() => save({...profile, stage: 'draft', publishLocation: false})}>سحب طلب المراجعة</Button> : null}
  </Card>;
 
- const category = categories?.find(c => c.id === profile.categoryId);
- return <Card gap="lg">
+ const activity = activityChoice ?? (category?.destination === 'stores' || category?.destination === 'reservations' ? category.destination : undefined);
+ function chooseActivity(nextActivity: StoreActivity) {
+  setActivityChoice(nextActivity);
+  if (category?.destination !== nextActivity && profile.categoryId !== null) {
+   change({...profile, categoryId: null});
+  }
+ }
+ return <Stack width="100%" maxWidth={760} alignSelf="flex-start">
+ <Card gap="lg">
   <Stack gap="xs">
    <Row alignItems="center" justifyContent="space-between" flexWrap="wrap">
     <SectionTitle>إعداد المتجر</SectionTitle>
@@ -100,16 +113,22 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     onChangeText={name => change({...profile, name})}/>
   </Stack> : null}
   {step === 'category' ? <Stack gap="sm">
-   <Body emphasis="strong">اختر تصنيف المتجر</Body>
-   <Body color="muted">يساعد التصنيف العملاء على العثور على متجرك.</Body>
+   <Body emphasis="strong">ما النشاط الأساسي لمتجرك؟</Body>
+   <Body color="muted">يحدد النشاط الأدوات التي تظهر بعد موافقة فريق المراجعة.</Body>
+   <Button variant="secondary" selected={activity==='stores'} disabled={busy} onPress={()=>chooseActivity('stores')}>التسوق والتوصيل</Button>
+   <Button variant="secondary" selected={activity==='reservations'} disabled={busy} onPress={()=>chooseActivity('reservations')}>العروض والحجوزات</Button>
    {categories === null ? <Banner tone="warning">تعذر تحميل التصنيفات.
     <Button variant="secondary" onPress={() => setAttempt(n => n + 1)}>إعادة المحاولة</Button>
    </Banner> : !categories ? <Body role="status">جارٍ تحميل التصنيفات…</Body> :
     categories.length === 0 ? <Banner tone="warning">لا توجد تصنيفات متاحة حاليًا.
      <Button variant="secondary" onPress={() => setAttempt(n => n + 1)}>تحديث التصنيفات</Button>
     </Banner> :
-    <Stack gap="xs">{categories.map(c => <Button key={c.id} variant="secondary" selected={profile.categoryId === c.id}
-     disabled={busy} onPress={() => change({...profile, categoryId: c.id})}>{c.nameAr}</Button>)}</Stack>}
+    activity ? <Stack gap="xs">
+      <Body emphasis="strong">تصنيف النشاط</Body>
+      {!categories.some(c=>c.destination===activity) ? <Body color="muted">لا توجد تصنيفات متاحة لهذا النشاط حاليًا.</Body> : null}
+      {categories.filter(c=>c.destination===activity).map(c=><Button key={c.id} variant="secondary" selected={profile.categoryId===c.id}
+       disabled={busy} onPress={()=>change({...profile,categoryId:c.id})}>{c.nameAr}</Button>)}
+     </Stack> : null}
   </Stack> : null}
   {step === 'location' ? <Stack gap="md">
    <Stack gap="xs"><Body emphasis="strong">المدينة</Body>
@@ -142,7 +161,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
    <Body color="muted">راجع البيانات قبل إرسال المسودة إلى فريق المراجعة.</Body>
    {([
     ['identity', 'اسم المتجر', profile.name],
-    ['category', 'التصنيف', category?.nameAr ?? ''],
+    ['category', 'النشاط والتصنيف', category ? `${category.destination==='stores'?'التسوق والتوصيل':'العروض والحجوزات'} · ${category.nameAr}` : ''],
     ['location', 'المدينة والعنوان', [profile.city, profile.address].filter(Boolean).join('، ')],
    ] as const).map(([target, label, value]) => <Row key={target} alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
     <Stack gap="xs"><Body emphasis="strong">{label}</Body><Body color={value ? 'text' : 'muted'}>{value || 'غير محدد'}</Body></Stack>
@@ -155,7 +174,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
       <Body color="muted">تظهر النقطة في صفحة المتجر والسوق بعد موافقة المشغّل. اترك الخيار مغلقًا لإبقائها خاصة.</Body>
      </Stack>
      <Switch accessibilityLabel="السماح بنشر نقطة الموقع للعامة" value={publishPin} disabled={busy}
-      trackColor={{true: theme.accent}} onValueChange={setPublishPin}/>
+      trackColor={{false: theme.controlBorder, true: theme.accent}} thumbColor={theme.surface} onValueChange={setPublishPin}/>
     </Row>
    </Stack> : null}
    {point === 'invalid' ? <Banner tone="warning">صحح إحداثيات الموقع قبل الإرسال.</Banner> : null}
@@ -182,5 +201,6 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
     onPress={() => {setStep('review'); setEditingReview(false);}}>العودة للمراجعة</Button> :
     previous ? <Button variant="secondary" disabled={busy} onPress={() => setStep(previous)}>السابق</Button> : null}
   </Row>
- </Card>;
+ </Card>
+ </Stack>;
 }

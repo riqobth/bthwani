@@ -33,15 +33,19 @@ async function login(browser, role) {
   });
   assert.ok(res.ok() || res.status() === 303);
   const page = await context.newPage();
-  const consoleErrors = [];
+  const consoleErrors = [], consoleWarnings = [], expectedPolicyConsole = [];
   const pageErrors = [];
   const httpErrors = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const loc = msg.location();
-      consoleErrors.push(loc && loc.url ? `${msg.text()} (${loc.url})` : msg.text());
+      const text = loc && loc.url ? `${msg.text()} (${loc.url})` : msg.text();
+      if (text.includes('409 (Conflict)') && text.includes('/operator/shopping/group-candidates')) expectedPolicyConsole.push(text);
+      else if (text.includes('[antd: List]') && text.includes('deprecated')) consoleWarnings.push(text);
+      else consoleErrors.push(text);
     }
   });
+  page.on('console', (msg) => { if (msg.type() === 'warning') consoleWarnings.push(msg.text()); });
   page.on('pageerror', (err) => {
     pageErrors.push(err.message);
   });
@@ -50,7 +54,7 @@ async function login(browser, role) {
       httpErrors.push({ status: response.status(), url: response.url() });
     }
   });
-  return { context, origin, page, consoleErrors, pageErrors, httpErrors };
+  return { context, origin, page, consoleErrors, consoleWarnings, expectedPolicyConsole, pageErrors, httpErrors };
 }
 
 async function audit(page) {
@@ -80,6 +84,8 @@ function recordResult(results, role, screen, url, auditResult, session, extra = 
     consoleErrors: [...session.consoleErrors],
     pageErrors: [...session.pageErrors],
     httpErrors: [...session.httpErrors],
+    consoleWarnings: [...session.consoleWarnings],
+    expectedPolicyConsole: [...session.expectedPolicyConsole],
     ...extra,
   });
 }
@@ -134,9 +140,19 @@ function recordResult(results, role, screen, url, auditResult, session, extra = 
         .first()
         .isVisible()
         .catch(() => false);
+      const candidateGateResponses = operator.httpErrors.filter(
+        (entry) => entry.status === 409 && new URL(entry.url).pathname === '/operator/shopping/group-candidates',
+      );
+      if (candidateGateResponses.length) {
+        await operator.page.getByText(
+          'إسناد مجموعات التسوق غير مفعّل حاليًا. لا يمكن إرسال مجموعة حتى تفعيل سياسة تعيين المركبات.',
+        ).waitFor({ timeout: 30000 });
+      }
       const auditRes = await audit(operator.page);
       recordResult(results, 'operator', 'shopping-panel', operator.page.url(), auditRes, operator, {
         groupsVisible,
+        policyGatedResponses: candidateGateResponses.length,
+        httpErrors: operator.httpErrors.filter((entry) => !candidateGateResponses.includes(entry)),
       });
     } catch (e) {
       results.push({
@@ -145,6 +161,8 @@ function recordResult(results, role, screen, url, auditResult, session, extra = 
         url: operator.page.url(),
         error: e.message,
         consoleErrors: [...operator.consoleErrors],
+        consoleWarnings: [...operator.consoleWarnings],
+        expectedPolicyConsole: [...operator.expectedPolicyConsole],
         pageErrors: [...operator.pageErrors],
         httpErrors: [...operator.httpErrors],
       });
@@ -168,6 +186,8 @@ function recordResult(results, role, screen, url, auditResult, session, extra = 
         url: captain.page.url(),
         error: e.message,
         consoleErrors: [...captain.consoleErrors],
+        consoleWarnings: [...captain.consoleWarnings],
+        expectedPolicyConsole: [...captain.expectedPolicyConsole],
         pageErrors: [...captain.pageErrors],
         httpErrors: [...captain.httpErrors],
       });

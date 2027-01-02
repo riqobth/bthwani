@@ -83,3 +83,24 @@ func TestParseStrictInt32Boundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeSetCaptainStateInput(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		ok   bool
+	}{
+		{`{"active":true}`, true},
+		{`{"active":true,"service":"delivery"}`, true},
+		{`{"active":true,"service":"passenger"}`, true},
+		{`{"active":true,"rejectRequest":true}`, true},
+		{`{"active":true,"service":"both"}`, false},
+		{`{"active":true,"service":null}`, false},
+		{`{"active":true,"rejectRequest":"yes"}`, false},
+		{`{"active":true,"service":"delivery","service":"passenger"}`, false},
+	} {
+		_, ok := DecodeSetCaptainStateInput(strings.NewReader(tc.body))
+		if ok != tc.ok {
+			t.Errorf("DecodeSetCaptainStateInput(%s) = %v, want %v", tc.body, ok, tc.ok)
+		}
+	}
+}

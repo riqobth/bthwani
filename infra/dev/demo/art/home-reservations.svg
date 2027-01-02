@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240">
+ <title>احجز موعدك بسهولة</title>
+ <defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#cde8df"/><stop offset="1" stop-color="#8ac5b5"/></linearGradient>
+ <linearGradient id="gold" x2=".8" y2="1"><stop stop-color="#ffe4a4"/><stop offset="1" stop-color="#e9a34d"/></linearGradient>
+ <linearGradient id="paper" x2=".7" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#d9e9df"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+ <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#174b48" opacity=".16"/></pattern>
+ </defs><rect width="1200" height="240" rx="24" fill="url(#bg)"/>
+ <path d="M0 0h480q-95 100-30 240H0Z" fill="#174b48" opacity=".07"/>
+ <rect width="470" height="240" fill="url(#dots)"/>
+ <circle cx="420" cy="42" r="35" fill="none" stroke="#174b48" opacity=".15" stroke-width="2"/>
+ <path d="M390 201q38-44 78-37" fill="none" stroke="#174b48" stroke-width="3" opacity=".2"/>
+ <g transform="translate(55 6)">
+ <ellipse cx="190" cy="211" rx="150" ry="15" fill="#18344b" opacity=".2" filter="url(#shadow)"/>
+ <g transform="rotate(-8 165 117)">
+ <rect x="57" y="41" width="216" height="151" rx="15" fill="#286b82"/>
+ <rect x="67" y="34" width="216" height="151" rx="15" fill="url(#paper)"/>
+ <path d="M67 49q0-15 15-15h186q15 0 15 15v29H67Z" fill="#d97c60"/>
+ <path d="M109 23v23m130-23v23" stroke="#173b51" stroke-width="9" stroke-linecap="round"/>
+ <g fill="#8eafaa"><rect x="90" y="96" width="28" height="17" rx="5"/><rect x="130" y="96" width="28" height="17" rx="5"/><rect x="170" y="96" width="28" height="17" rx="5"/><rect x="90" y="125" width="28" height="17" rx="5"/><rect x="130" y="125" width="28" height="17" rx="5"/></g>
+ <circle cx="230" cy="135" r="24" fill="#e5ae53"/><path d="M219 135l8 8 15-18" stroke="#173b51" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ </g></g>
+ <g fill="#174b48" font-family="DejaVu Sans, sans-serif" direction="rtl" text-anchor="start">
+ <text x="1127" y="48" font-size="20" font-weight="700">بثواني · الحجوزات</text>
+ <text x="1127" y="112" font-size="46" font-weight="700">احجز موعدك بسهولة</text>
+ <text x="1127" y="159" font-size="25">تصفح عروض الحجوزات المتاحة</text>
+ </g><path d="M1125 185h-54" stroke="#174b48" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+ </svg>

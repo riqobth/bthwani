@@ -2,6 +2,7 @@ import type { DraftProfile } from '@bthwani/api-client';
 
 export const setupSteps = ['identity', 'category', 'location', 'review'] as const;
 export type SetupStep = typeof setupSteps[number];
+export type StoreActivity = 'stores' | 'reservations';
 
 export function firstSetupStep(profile: DraftProfile): SetupStep {
  if (!profile.name.trim()) return 'identity';

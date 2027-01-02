@@ -44,7 +44,7 @@ export function PurchaseBatchesPanel({items,actions,busy,onStock}:{items:Catalog
   <Button variant="secondary" disabled={busy||running} onPress={()=>void loadSuppliers()}>{suppliers?'تحديث الموردين':'عرض الموردين'}</Button>
   {suppliers?.filter(s=>s.active).map(s=><Button key={s.id} variant={supplierId===s.id?'primary':'ghost'} disabled={blocked}
    onPress={()=>{setSupplierId(s.id);setReview(false)}}>{s.name}</Button>)}
-  {suppliers&&suppliers.length>0&&suppliers.length%100===0?<Button variant="ghost" disabled={blocked} onPress={()=>void loadSuppliers(suppliers.at(-1)?.id)}>موردون إضافيون</Button>:null}
+  {suppliers&&suppliers.length>0&&suppliers.length%100===0?<Button compact variant="secondary" disabled={blocked} onPress={()=>void loadSuppliers(suppliers.at(-1)?.id)}>موردون إضافيون</Button>:null}
   <Field label="البحث عن صنف للشراء" value={query} disabled={blocked} onChangeText={setQuery}/>
   {available.map(i=>{
    const qty=parseIntegerInput(quantities[i.id]??'',1,2147483647);
@@ -58,22 +58,22 @@ export function PurchaseBatchesPanel({items,actions,busy,onStock}:{items:Catalog
   })}
   {lines.map(l=><Stack key={l.itemId} gap="xs">
    <Body>{items.find(i=>i.id===l.itemId)?.title??l.itemId} · {l.quantity}</Body>
-   <Button variant="ghost" disabled={blocked} onPress={()=>{setLines(p=>p.filter(x=>x.itemId!==l.itemId));setReview(false)}}>إزالة الصنف</Button>
+   <Button compact variant="secondary" disabled={blocked} onPress={()=>{setLines(p=>p.filter(x=>x.itemId!==l.itemId));setReview(false)}}>إزالة الصنف</Button>
   </Stack>)}
   {review?<Stack gap="sm">
    <Body>تأكيد شراء {lines.length} أصناف من {supplier?.name}؟</Body>
    <Button disabled={blocked||!supplier||!lines.length} onPress={()=>void submit()}>تأكيد دفعة الشراء</Button>
-   <Button variant="ghost" disabled={blocked} onPress={()=>setReview(false)}>رجوع</Button>
+   <Button compact variant="secondary" disabled={blocked} onPress={()=>setReview(false)}>رجوع</Button>
   </Stack>:<Button disabled={blocked||!supplier||!lines.length||!supportsMerchantRequestId()} onPress={()=>setReview(true)}>مراجعة دفعة الشراء</Button>}
   <Button variant="secondary" disabled={busy||running} onPress={()=>void load()}>{rows?'تحديث دفعات الشراء':'عرض دفعات الشراء'}</Button>
   {rows?.map(b=><Stack key={b.id} gap="xs">
    <Body emphasis="strong">{b.supplier}</Body>
    {b.lines.map(l=><Stack key={l.orderId} gap="xs">
     <Body>{items.find(i=>i.id===l.itemId)?.title??l.itemId} · استُلم {l.received} من {l.quantity} {l.unit}{l.cancelled?' · أُلغي '+l.cancelled:''}</Body>
-    {l.received+l.cancelled<l.quantity&&items.some(i=>i.id===l.itemId)?<Button variant="ghost" disabled={busy||running} onPress={()=>onStock(l.itemId)}>فتح استلام {items.find(i=>i.id===l.itemId)?.title}</Button>:null}
+    {l.received+l.cancelled<l.quantity&&items.some(i=>i.id===l.itemId)?<Button compact variant="secondary" disabled={busy||running} onPress={()=>onStock(l.itemId)}>فتح استلام {items.find(i=>i.id===l.itemId)?.title}</Button>:null}
    </Stack>)}
   </Stack>)}
-  {rows&&rows.length>0&&rows.length%50===0?<Button variant="ghost" disabled={busy||running} onPress={()=>void load(rows.at(-1)?.id)}>دفعات أقدم</Button>:null}
+  {rows&&rows.length>0&&rows.length%50===0?<Button compact variant="secondary" disabled={busy||running} onPress={()=>void load(rows.at(-1)?.id)}>دفعات أقدم</Button>:null}
   {rows&&!rows.length?<Body>لا توجد دفعات شراء بعد.</Body>:null}
  </Card>;
 }

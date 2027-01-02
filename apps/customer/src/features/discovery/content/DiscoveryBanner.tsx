@@ -29,7 +29,7 @@ export function DiscoveryBanner({banner,onOpen,imageUri,imageAlt}:{banner:Previe
    </Pressable>:null}
    <View style={{paddingHorizontal:12,paddingVertical:hasImage?8:14}}>
    <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
-    {banner.targetRoute!=='none'?<Pressable accessibilityRole="link" accessibilityLabel={`فتح وجهة اللافتة: ${banner.title}`} onPress={onOpen} style={{flex:1}}>
+    {banner.destination.kind!=='none'?<Pressable accessibilityRole="link" accessibilityLabel={`فتح وجهة اللافتة: ${banner.title}`} onPress={onOpen} style={{flex:1}}>
      <Stack gap="xxs">
       <ItemTitle color={fg}>{banner.title}</ItemTitle>
       {!hasImage&&banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
@@ -38,7 +38,7 @@ export function DiscoveryBanner({banner,onOpen,imageUri,imageAlt}:{banner:Previe
      <ItemTitle color={fg}>{banner.title}</ItemTitle>
      {!hasImage&&banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
     </Stack>}
-    {banner.targetRoute!=='none'?<Button compact variant={banner.tone==='highlight'?'primary':'tonal'} onPress={onOpen}>
+    {banner.destination.kind!=='none'?<Button compact variant={banner.tone==='highlight'?'primary':'tonal'} onPress={onOpen}>
      {banner.ctaLabel||'عرض المزيد'}
     </Button>:null}
    </Row>
@@ -54,11 +54,12 @@ export function DiscoveryBanner({banner,onOpen,imageUri,imageAlt}:{banner:Previe
 }
 
 export function openDiscoveryBanner(banner:PreviewBanner,onOpenStore:(id:number)=>void){
- if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
- else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
- else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
- else if(banner.targetRoute.startsWith('store:')){
-  const id=Number(banner.targetRoute.slice(6));
-  if(Number.isSafeInteger(id)&&id>0)onOpenStore(id);
- }
+ const destination=banner.destination;
+ if(destination.kind==='browse')router.replace({pathname:'/',params:{browse:'1'}});
+ else if(destination.kind==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
+ else if(destination.kind==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+ else if(destination.kind==='market')router.replace({pathname:'/',params:{market:'1'}});
+ else if(destination.kind==='reservations')router.replace({pathname:'/',params:{reservations:'1'}});
+ else if(destination.kind==='reservation_offer'&&destination.storeId&&destination.offerId)router.replace({pathname:'/',params:{reservations:'1',reservationStoreId:String(destination.storeId),reservationOfferId:String(destination.offerId)}});
+ else if(destination.kind==='store'&&destination.storeId)onOpenStore(destination.storeId);
 }

@@ -35,6 +35,30 @@ func (q *Queries) AssignStoreCategory(ctx context.Context, arg AssignStoreCatego
 	return result, err
 }
 
+const assignStoreReservationCategory = `-- name: AssignStoreReservationCategory :one
+SELECT merchants.assign_store_reservation_category($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type AssignStoreReservationCategoryParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	Expected   int64
+	CategoryID pgtype.Int8
+}
+
+func (q *Queries) AssignStoreReservationCategory(ctx context.Context, arg AssignStoreReservationCategoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assignStoreReservationCategory,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.CategoryID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const changeStoreAppearance = `-- name: ChangeStoreAppearance :one
 SELECT merchants.change_appearance($1::uuid,$2::bigint,$3::boolean,
  $4::bigint,$5::text,$6::jsonb,$7::bigint)::jsonb AS result
@@ -120,22 +144,6 @@ func (q *Queries) ChangeStoreMedia(ctx context.Context, arg ChangeStoreMediaPara
 		arg.Image,
 		arg.Restore,
 	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const consentStoreTransfer = `-- name: ConsentStoreTransfer :one
-SELECT merchants.consent_store_transfer($1::uuid,$2::uuid)::jsonb AS result
-`
-
-type ConsentStoreTransferParams struct {
-	Subject    pgtype.UUID
-	RequestKey pgtype.UUID
-}
-
-func (q *Queries) ConsentStoreTransfer(ctx context.Context, arg ConsentStoreTransferParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, consentStoreTransfer, arg.Subject, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -564,7 +572,7 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 }
 
 const listDiscoverableStores = `-- name: ListDiscoverableStores :many
-SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
+SELECT p.id, p.name, p.city, p.address, p.activity, coalesce(p.accepting_orders,false)::boolean AS accepting_orders, coalesce(p.pause_reason,'')::text AS pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
 discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
 FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id
@@ -786,17 +794,6 @@ func (q *Queries) ManageDiscoveryCategory(ctx context.Context, arg ManageDiscove
 	return result, err
 }
 
-const merchantTransferProposal = `-- name: MerchantTransferProposal :one
-SELECT merchants.merchant_transfer_proposal($1::uuid)::jsonb AS result
-`
-
-func (q *Queries) MerchantTransferProposal(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, merchantTransferProposal, subject)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
 const operatorStoreLocationReviews = `-- name: OperatorStoreLocationReviews :one
 SELECT merchants.operator_store_location_reviews($1::uuid,$2::bigint,$3::bigint)::jsonb AS reviews
 `
@@ -825,23 +822,6 @@ type OperatorStoreSuspensionParams struct {
 
 func (q *Queries) OperatorStoreSuspension(ctx context.Context, arg OperatorStoreSuspensionParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorStoreSuspension, arg.Subject, arg.Target)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const operatorTransferProposal = `-- name: OperatorTransferProposal :one
-SELECT merchants.operator_transfer_proposal($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
-`
-
-type OperatorTransferProposalParams struct {
-	Subject    pgtype.UUID
-	Target     int64
-	RequestKey pgtype.UUID
-}
-
-func (q *Queries) OperatorTransferProposal(ctx context.Context, arg OperatorTransferProposalParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, operatorTransferProposal, arg.Subject, arg.Target, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
@@ -1026,46 +1006,6 @@ func (q *Queries) PreviewStoreSchedule(ctx context.Context, arg PreviewStoreSche
 		arg.Hours,
 		arg.Closures,
 		arg.Instant,
-	)
-	var result []byte
-	err := row.Scan(&result)
-	return result, err
-}
-
-const proposeStoreTransfer = `-- name: ProposeStoreTransfer :one
-SELECT merchants.propose_store_transfer($1::uuid,$2::bigint,
- $3::uuid,$4::bigint,$5::bigint,
- $6::bigint,$7::uuid,$8::uuid,
- $9::uuid,$10::text,$11::text)::jsonb AS result
-`
-
-type ProposeStoreTransferParams struct {
-	Subject        pgtype.UUID
-	Target         int64
-	RequestKey     pgtype.UUID
-	Expected       int64
-	FromMerchant   int64
-	ToMerchant     int64
-	FromRef        pgtype.UUID
-	ToRef          pgtype.UUID
-	ObligationsRef pgtype.UUID
-	Reason         string
-	Snapshot       string
-}
-
-func (q *Queries) ProposeStoreTransfer(ctx context.Context, arg ProposeStoreTransferParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, proposeStoreTransfer,
-		arg.Subject,
-		arg.Target,
-		arg.RequestKey,
-		arg.Expected,
-		arg.FromMerchant,
-		arg.ToMerchant,
-		arg.FromRef,
-		arg.ToRef,
-		arg.ObligationsRef,
-		arg.Reason,
-		arg.Snapshot,
 	)
 	var result []byte
 	err := row.Scan(&result)
@@ -1666,6 +1606,22 @@ type StoreOwnershipStatusParams struct {
 
 func (q *Queries) StoreOwnershipStatus(ctx context.Context, arg StoreOwnershipStatusParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, storeOwnershipStatus, arg.Subject, arg.Target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeReservationCategoryAssignments = `-- name: StoreReservationCategoryAssignments :one
+SELECT merchants.store_reservation_category_assignments($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreReservationCategoryAssignmentsParams struct {
+	Subject pgtype.UUID
+	AfterID int64
+}
+
+func (q *Queries) StoreReservationCategoryAssignments(ctx context.Context, arg StoreReservationCategoryAssignmentsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeReservationCategoryAssignments, arg.Subject, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

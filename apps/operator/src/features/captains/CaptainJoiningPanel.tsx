@@ -262,6 +262,7 @@ export function CaptainJoiningPanel({
         <Space orientation="vertical" size={0}>
           <Typography.Text>{record.city}</Typography.Text>
           <Typography.Text type="secondary">{vehicleLabels[record.vehicleType]}</Typography.Text>
+          <Typography.Text type="secondary">النشاط المطلوب · {record.requestedService==='delivery'?'التوصيل والتسوق':record.requestedService==='passenger'?'نقل الركاب':'غير محدد'}</Typography.Text>
         </Space>
       ),
     },

@@ -69,6 +69,7 @@ async function audit(page){
   await page.getByRole('button',{name:'إغلاق رمز القسيمة',exact:true}).click();
   await page.getByRole('button',{name:/^إضافة خبز بر · رغيف$/}).click({timeout:60000});
   // Enter the private code through the checkout coupon control.
+  await page.getByRole('button',{name:'لديك رمز كوبون؟',exact:true}).click();
   const couponField=page.getByLabel(/رمز (الكوبون|القسيمة)/).first();
   await couponField.fill(code,{timeout:60000});
   await page.getByRole('button',{name:'تحقق من الكوبون'}).click();

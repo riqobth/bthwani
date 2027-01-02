@@ -1,8 +1,10 @@
 import {useEffect,useRef,useState} from 'react';
+import {AppState} from 'react-native';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import {formatMoney,parseMoneyInput,ServiceError,type ProductClient,type Ride,type CustomerRideOffersWithBasis,type Session} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Stack} from '@bthwani/ui/components';
 import {RideFareEstimateBreakdown} from './RideFareEstimateBreakdown';
+import {startRideOfferRefresh} from './ride-offer-refresh';
 
 export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
  ride:Ride;client:ProductClient;session:Session;onUpdated:(ride:Ride)=>void;busy:boolean;
@@ -16,19 +18,20 @@ export function CustomerRideOffers({ride,client,session,onUpdated,busy}:{
  const generation=useRef(0);
  const sending=useRef(false);
  useEffect(()=>{
-  let active=true;
-  async function load(){
+  setData(undefined);
+  let requested=0;
+  const refresh=startRideOfferRefresh(async()=>{
    const current=++generation.current;
-   try{
-    const result=await client.customerRideOffersWithBasis(session,ride.id);
-    if(active&&current===generation.current&&!sending.current)setData(result);
-   }catch{
-    if(active&&current===generation.current&&!sending.current){setData(undefined);setMessage('تعذّر تحديث عروض الأجرة. ستتم إعادة المحاولة.');}
-   }
-  }
-  void load();
-  const timer=setInterval(()=>void load(),10000);
-  return ()=>{active=false;generation.current++;clearInterval(timer);};
+   requested=current;
+   const result=await client.customerRideOffersWithBasis(session,ride.id);
+   return {current,result};
+  },({current,result})=>{
+   if(current===generation.current&&!sending.current)setData(result);
+  },()=>{
+   if(requested===generation.current&&!sending.current){setData(undefined);setMessage('تعذّر تحديث عروض الأجرة. ستتم إعادة المحاولة.');}
+  },AppState.currentState!=='background'&&AppState.currentState!=='inactive');
+  const subscription=AppState.addEventListener('change',state=>refresh.setActive(state==='active'));
+  return ()=>{subscription.remove();refresh.stop();generation.current++;};
  },[client,session,ride.id]);
  async function recover(){
   try{

@@ -37,11 +37,17 @@ DECLARE
  end_at timestamptz:=start_at+interval '1 hour';
  r jsonb;
 BEGIN
+ IF commerce.customer_delivery_reschedule_pending(customer,912101)
+ THEN RAISE EXCEPTION 'Unexpected pending proposal'; END IF;
  IF commerce.propose_order_delivery_reschedule(merchant,912002,912101,1,proposal,start_at,end_at,500,'Delay') IS DISTINCT FROM '409'::jsonb
  THEN RAISE EXCEPTION 'Unfunded fee must be rejected'; END IF;
  r:=commerce.propose_order_delivery_reschedule(merchant,912002,912101,1,proposal,start_at,end_at,0,'Delay');
  IF r->>'state' IS DISTINCT FROM 'pending' OR r->>'requiresDeliveryCoordination' IS DISTINCT FROM 'true'
  THEN RAISE EXCEPTION 'Proposal failed: %',r; END IF;
+ IF NOT commerce.customer_delivery_reschedule_pending(customer,912101)
+    OR commerce.customer_delivery_reschedule_pending(other,912101)
+    OR commerce.customer_delivery_reschedule_pending(customer,912102)
+ THEN RAISE EXCEPTION 'Pending proposal projection leaked or was missing'; END IF;
  IF commerce.coordinate_order_delivery_reschedule(merchant,912101,912002,proposal,1,coord,true,NULL) IS DISTINCT FROM '404'::jsonb
   OR commerce.coordinate_order_delivery_reschedule(other,912101,912002,proposal,1,coord,true,NULL) IS DISTINCT FROM '404'::jsonb
  THEN RAISE EXCEPTION 'Only assigned captain may coordinate'; END IF;
@@ -56,6 +62,8 @@ BEGIN
  r:=commerce.decide_order_delivery_reschedule(customer,912101,proposal,1,decision,true,false);
  IF r->>'state' IS DISTINCT FROM 'accepted' OR r->>'resultRevision' IS DISTINCT FROM '2'
  THEN RAISE EXCEPTION 'Acceptance failed: %',r; END IF;
+ IF commerce.customer_delivery_reschedule_pending(customer,912101)
+ THEN RAISE EXCEPTION 'Accepted proposal still pending'; END IF;
  IF NOT EXISTS (
    SELECT FROM fulfillment.captain_board b JOIN commerce.order_delivery_schedules s ON s.order_id=b.order_id
    WHERE b.provider_subject=captain AND b.order_id=912101
@@ -72,6 +80,8 @@ BEGIN
  PERFORM set_config('session_replication_role','origin',true);
  IF commerce.decide_order_delivery_reschedule(customer,912102,second,1,'00000000-0000-4000-8000-000000912015',true,false) IS DISTINCT FROM '409'::jsonb
  THEN RAISE EXCEPTION 'Stale assignment accepted'; END IF;
+ IF commerce.customer_delivery_reschedule_pending(customer,912102)
+ THEN RAISE EXCEPTION 'Stale proposal still pending'; END IF;
 END;
 $test$;
 

@@ -5,6 +5,7 @@ INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
 INSERT INTO operators.operators(id,person_id,state) OVERRIDING SYSTEM VALUE VALUES (917001,917001,'active');
 INSERT INTO fulfillment.captains(person_id,active,available_until,availability_revision)
  VALUES (917002,true,clock_timestamp()+interval '1 hour',1);
+SELECT public.prepare_test_captain(917002,'passenger');
 DO $test$
 DECLARE shift jsonb; ride bigint;
 BEGIN
@@ -33,6 +34,7 @@ INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES (917003),(917004)
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('00000000-0000-4000-8000-000000917003',917003),('00000000-0000-4000-8000-000000917004',917004);
 INSERT INTO fulfillment.captains(person_id,active,availability_revision) VALUES (917003,true,1);
+SELECT public.prepare_test_captain(917003,'passenger');
 INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
  VALUES (917010,'YE','Shift ride verification',true,1,917004);
 INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE

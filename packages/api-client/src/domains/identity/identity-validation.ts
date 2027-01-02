@@ -16,9 +16,11 @@ export function parseMerchantAccounts(value:unknown):MerchantAccount[]{
  return rows;
 }
 export function parseCaptainAccount(value:unknown):CaptainAccount{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
-  !storeId(value.personId)||typeof value.active!=='boolean')throw new ServiceError(503);
- return {personId:value.personId,active:value.active};
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==4||
+  !storeId(value.personId)||typeof value.active!=='boolean'||
+  !['delivery','passenger','unassigned'].includes(String(value.service))||
+  !['none','delivery','passenger'].includes(String(value.requestedService)))throw new ServiceError(503);
+ return {personId:value.personId,active:value.active,service:value.service as CaptainAccount['service'],requestedService:value.requestedService as CaptainAccount['requestedService']};
 }
 export function parseCaptainAccounts(value:unknown):CaptainAccount[]{
  if(!Array.isArray(value))throw new ServiceError(503);

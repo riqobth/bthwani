@@ -5,7 +5,7 @@ import {registerPwa} from '@bthwani/ui/pwa';
 import {PlatformDirection} from '@bthwani/ui/direction';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui/date-time';
-import { Stack } from 'expo-router';
+import { Stack, useGlobalSearchParams } from 'expo-router';
 import { Platform, StatusBar, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignAppearance, useDesignTheme } from '@bthwani/ui/theme';
@@ -21,12 +21,14 @@ import {CustomerExperience} from '../features/stores/CustomerExperience';
 function AppRoutes() {
   const theme = useDesignTheme();
   const { scheme } = useDesignAppearance();
+  const { rides } = useGlobalSearchParams<{ rides?: string }>();
   const rideTracking=isPublicPassengerRideTrackingPage();
   const tracking=isPublicDeliveryTrackingPage();
   const recovery=isAccountRecoveryPage();
   const preview=!recovery&&Platform.OS==='web'&&isEmbeddedAppearancePreview();
+  const rideMapFullscreen=rides==='1'&&!rideTracking&&!tracking&&!recovery&&!preview;
   return (
-    <SafeAreaView role={Platform.OS==='web'?'main':undefined} style={{ flex: 1, backgroundColor: theme.canvas }}>
+    <SafeAreaView edges={rideMapFullscreen?['left','right','bottom']:undefined} role={Platform.OS==='web'?'main':undefined} style={{ flex: 1, backgroundColor: theme.canvas }}>
       <StatusBar barStyle={scheme==='dark'?'light-content':'dark-content'} />
       {rideTracking?<PublicPassengerRideTrackingPage/>:tracking?<PublicDeliveryTrackingPage/>:preview?<CustomerExperience/>:<DeviceAppearancePreferences storageKey="bthwani.customer.color-scheme.v1">
         {recovery?<AccountRecovery/>:<Customer/>}

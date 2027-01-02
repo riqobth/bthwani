@@ -1,15 +1,18 @@
 -- name: ListPublishedBanners :one
-SELECT content.list_published_banners()::jsonb AS banners;
+SELECT content.list_published_banners(sqlc.arg(placement)::text)::jsonb AS banners;
 
 -- name: OperatorListBanners :one
 SELECT content.operator_list_banners()::jsonb AS banners;
 
 -- name: OperatorCreateBanner :one
 SELECT content.operator_create_banner(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(request_id)::uuid,
+    sqlc.arg(placement)::text,
     sqlc.arg(title)::text,
     sqlc.arg(subtitle)::text,
     sqlc.arg(cta_label)::text,
-    sqlc.arg(target_route)::text,
+    sqlc.arg(destination)::jsonb,
     sqlc.arg(tone)::text,
     sqlc.arg(status)::text,
     sqlc.arg(sort_order)::integer
@@ -19,10 +22,11 @@ SELECT content.operator_create_banner(
 SELECT content.operator_update_banner(
     sqlc.arg(target_id)::bigint,
     sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(placement)::text,
     sqlc.arg(title)::text,
     sqlc.arg(subtitle)::text,
     sqlc.arg(cta_label)::text,
-    sqlc.arg(target_route)::text,
+    sqlc.arg(destination)::jsonb,
     sqlc.arg(tone)::text,
     sqlc.arg(status)::text,
     sqlc.arg(sort_order)::integer
@@ -44,10 +48,10 @@ SELECT content.set_operator_banner_image(sqlc.arg(target)::bigint,sqlc.arg(expec
  sqlc.arg(image)::bytea,sqlc.arg(alt)::text,sqlc.arg(rights)::text,sqlc.arg(actor)::uuid)::jsonb AS banner;
 
 -- name: PublicBannerImage :one
-SELECT content.public_banner_image(sqlc.arg(target)::bigint,sqlc.arg(version)::text)::bytea AS image;
+SELECT content.public_banner_image(sqlc.arg(target)::bigint,sqlc.arg(version)::text,sqlc.arg(placement)::text)::bytea AS image;
 
 -- name: PublicBannerPage :one
-SELECT content.public_banner_page(sqlc.arg(before_id)::bigint)::jsonb AS banners;
+SELECT content.public_banner_page(sqlc.arg(before_id)::bigint,sqlc.arg(placement)::text)::jsonb AS banners;
 
 -- name: ListCategoryIcons :one
 SELECT content.list_category_icons(sqlc.arg(subject)::uuid)::jsonb AS icons;

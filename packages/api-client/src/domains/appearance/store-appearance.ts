@@ -6,8 +6,8 @@ import {record,storeId} from '../../validation/primitives';
 
 import {validStoreAppearance,type StoreAppearance} from './store-appearance-value';
 export {validStoreAppearance,type StoreAppearance} from './store-appearance-value';
-export type StoreAppearanceState=components['schemas']['StoreAppearanceState'];
-export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange'];
+export type StoreAppearanceState=Omit<components['schemas']['StoreAppearanceState'],'draft'>&{draft:StoreAppearance};
+export type StoreAppearanceChange=Omit<components['schemas']['StoreAppearanceChange'],'value'>&{value?:StoreAppearance};
 export const defaultStoreAppearance:StoreAppearance={template:'classic',accent:'#123B65'};
 function revision(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
 function state(v:unknown):StoreAppearanceState{
@@ -33,7 +33,7 @@ export function storeAppearanceOperations({api,headers,writeHeaders,bounded}:Cli
    check(id);if(!revision(body.revision)||(body.command==='save')!==!!body.value||
     (body.value&&!validStoreAppearance(body.value))||(body.command==='restore')!==!!body.restoreRevision||
     (body.restoreRevision&&(!revision(body.restoreRevision)||body.restoreRevision==='0')))throw new ServiceError(400);
-   const opts={signal,headers:writeHeaders(s),params:{path:{id}},body};
+   const opts={signal,headers:writeHeaders(s),params:{path:{id}},body:body as components['schemas']['StoreAppearanceChange']};
    const r=operator?await api.POST('/operator/stores/{id}/appearance',opts):await api.POST('/stores/{id}/appearance',opts);
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=state(r.data);

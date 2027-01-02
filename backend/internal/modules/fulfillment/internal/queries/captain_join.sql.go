@@ -98,14 +98,14 @@ func (q *Queries) RecordCaptainJoinContactAttempt(ctx context.Context, arg Recor
 }
 
 const submitCaptainJoinRequest = `-- name: SubmitCaptainJoinRequest :one
-SELECT fulfillment.submit_captain_join_request(
+SELECT fulfillment.submit_captain_join_with_service(
     $1::uuid,
     $2::text,
     $3::text,
     $4::text,
     $5::text,
     $6::text,
-    $7::boolean
+    $7::boolean, $8::text
 )::jsonb AS result
 `
 
@@ -117,6 +117,7 @@ type SubmitCaptainJoinRequestParams struct {
 	VehicleType         string
 	ExperienceNote      pgtype.Text
 	PurposeAcknowledged bool
+	Service             string
 }
 
 func (q *Queries) SubmitCaptainJoinRequest(ctx context.Context, arg SubmitCaptainJoinRequestParams) ([]byte, error) {
@@ -128,6 +129,7 @@ func (q *Queries) SubmitCaptainJoinRequest(ctx context.Context, arg SubmitCaptai
 		arg.VehicleType,
 		arg.ExperienceNote,
 		arg.PurposeAcknowledged,
+		arg.Service,
 	)
 	var result []byte
 	err := row.Scan(&result)

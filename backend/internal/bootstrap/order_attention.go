@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -22,7 +24,7 @@ func reconcileOrderAttention(ctx context.Context, db *pgxpool.Pool, order int64)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(context.Background())
+	defer tx.Rollback(context.WithoutCancel(ctx))
 	var raw []byte
 	if err = tx.QueryRow(ctx, `SELECT commerce.evaluate_order_attention($1)`, order).Scan(&raw); err != nil {
 		return err
@@ -98,7 +100,9 @@ func runOrderAttentionReconciliation(ctx context.Context, db *pgxpool.Pool) {
 			for _, id := range ids {
 				cursor = id
 				itemCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				finish := observability.StartJob(itemCtx)
 				err := reconcileOrderAttention(itemCtx, db, id)
+				finish(err)
 				cancel()
 				if err != nil && ctx.Err() == nil {
 					slog.Warn("order attention reconciliation failed", "order_id", id)

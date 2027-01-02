@@ -15,10 +15,12 @@ import {CaptainAppealsPanel} from './CaptainAppealsPanel';
 import {SupportTempAccessPanel} from './SupportTempAccessPanel';
 import {matchesSearch} from '@bthwani/ui/shared/search-text';
 import {useOperatorScopedAccess} from '../session/useOperatorScopedAccess';
+import {ServiceFilterControl} from '../../ui/service-filter';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,openViewKey,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;openViewKey?:string;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('open');
+ const [service,setService]=useState<'all'|'shopping'|'rides'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
@@ -53,11 +55,11 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh server read.
  useEffect(()=>{
   const n=++sequence.current;setList(undefined);setDetail(undefined);setError('');
-  const load=selected?client.supportCase(session,selected,true,before):client.supportCases(session,true,before,filter);
+  const load=selected?client.supportCase(session,selected,true,before):client.supportCases(session,true,before,filter,undefined,service==='all'?undefined:service);
   void load.then(p=>{if(n===sequence.current){if('case' in p)setDetail(p);else setList(p)}})
    .catch(e=>{if(n===sequence.current)failure(e)});
   return ()=>{sequence.current++};
- },[client,session,selected,before,version,filter]);
+ },[client,session,selected,before,version,filter,service]);
  function select(id?:number){
   if(writing.current)return;
   const saved=id?pending.current.get(id):undefined;
@@ -73,7 +75,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    return;
   }
   appliedOpenView.current=openViewKey;
-  setSelected(undefined);setFilter('open');setBefore(undefined);setBack([]);
+  setSelected(undefined);setFilter('open');setService('all');setBefore(undefined);setBack([]);
   setBody('');setExplanation('');setNotice('');setError('');
  },[openViewKey,busy,selected,locked,resolutionLocked,body,explanation]);
  const appliedTarget=useRef<number|undefined>(undefined);
@@ -134,6 +136,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    {(['all','open','resolved','escalated'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
     onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':value==='resolved'?'الحالات المحلولة':'الحالات المصعّدة'}</Button>)}
   </Space>:null}
+  {!selected?<ServiceFilterControl value={service} disabled={busy} services={['shopping','rides']} onChange={value=>{
+   if(value==='all'||value==='shopping'||value==='rides'){setService(value);setBefore(undefined);setBack([])}
+  }}/>:null}
   {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||lookupId===null} onClick={()=>{if(lookupId!==null)select(lookupId)}}>فتح الحالة بالرقم</Button></Space>:null}
   {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث بالعنوان أو رقم الطلب أو الرحلة" allowClear

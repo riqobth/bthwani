@@ -19,6 +19,7 @@ def verify(execute, database):
           INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE SELECT x FROM generate_series(939101,939107) AS x;
           INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
            SELECT x,true,1,clock_timestamp()+interval '10 minutes' FROM generate_series(939102,939107) AS x;
+          UPDATE fulfillment.captains SET service='passenger' WHERE person_id BETWEEN 939102 AND 939107;
           INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
            VALUES(939110,'YE','Concurrent offers',true,1,939101);
           INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE

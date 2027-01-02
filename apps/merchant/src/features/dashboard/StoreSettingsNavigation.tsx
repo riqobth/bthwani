@@ -1,5 +1,6 @@
-import {useWindowDimensions} from 'react-native';
-import {Button,Stack} from '@bthwani/ui/components';
+import {ScrollView} from 'react-native';
+import {spacing} from '@bthwani/design-system';
+import {Button} from '@bthwani/ui/components';
 
 const sections=[
  ['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],
@@ -9,17 +10,10 @@ const sections=[
 export type StoreSettingsSection=typeof sections[number][0];
 
 export function StoreSettingsNavigation({section,onChange}:{section:StoreSettingsSection;onChange:(section:StoreSettingsSection)=>void}){
- const {width,fontScale}=useWindowDimensions();
- const available=width/Math.max(1,fontScale);
- const link=([id,label]:typeof sections[number],flex?:number)=><Button key={id} flex={flex}
-  selected={section===id} variant={section===id?'tonal':'ghost'} compact
-  onPress={()=>onChange(id)}>{label}</Button>;
- if(available<540){
-  const columns=available<300?1:2;
-  const rows=Array.from({length:Math.ceil(sections.length/columns)},(_,index)=>sections.slice(index*columns,(index+1)*columns));
-  return <Stack testID="store-settings-navigation" gap="xs">{rows.map(row=><Stack key={row.map(([id])=>id).join('-')} flexDirection="row" gap="xs">
-   {row.map(item=>link(item,1))}
-  </Stack>)}</Stack>;
- }
- return <Stack testID="store-settings-navigation" flexDirection="row" flexWrap="wrap" gap="sm">{sections.map(item=>link(item))}</Stack>;
+ return <ScrollView testID="store-settings-navigation" horizontal showsHorizontalScrollIndicator={false}
+  contentContainerStyle={{gap:spacing.xs,paddingVertical:spacing.xxs}}>
+  {sections.map(([id,label])=><Button key={id} selected={section===id}
+   variant={section===id?'tonal':'secondary'} compact
+   onPress={()=>onChange(id)}>{label}</Button>)}
+ </ScrollView>;
 }

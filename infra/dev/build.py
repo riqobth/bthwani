@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 from sql_sources import (query_sources, query_inputs, expected_outputs, verify_outputs, stage_sqlc_inputs,
-                         check_schema, schema_status)
+                         check_schema, schema_status, check_sqlc_version)
 
 
 def install_fingerprint(root):
@@ -170,6 +170,7 @@ def validator_command(base, state, spec):
 
 def ensure_sqlc_generated(state, stage, sqlc, queries):
     """Stage sqlc outputs only when SQL inputs, config, or tool binary changed."""
+    check_sqlc_version(Path("."), sqlc)
     inputs = sqlc_inputs(Path("."), sqlc)
     record = state / "sqlc-evidence"
     cacheable = cacheable_sqlc_config(Path("."))

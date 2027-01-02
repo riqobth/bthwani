@@ -44,3 +44,18 @@ test('scopes Captain cases and rejects Captain reports on customer routes',async
  assert.equal((await operations.captainRideSupportCase({},1)).items[0].role,'captain');
  await assert.rejects(()=>operations.supportCase({},1));
 });
+test('validates Operator service scope and rejects mismatched case types',async()=>{
+ const ride={...item,orderId:null,rideId:12};
+ let data={items:[ride],more:false},seen;
+ const operations=supportOperations({
+  api:{GET:async(path,options)=>{seen={path,options};return {response:{ok:true},data}}},
+  writeHeaders:()=>({}),bounded:run=>run(new AbortController().signal)
+ });
+ assert.deepEqual(await operations.supportCases({},true,3,'open',undefined,'rides'),data);
+ assert.equal(seen.options.params.query.service,'rides');
+ await assert.rejects(()=>operations.supportCases({},true,3,'open',undefined,'shopping'));
+ await assert.rejects(()=>operations.supportCases({},false,undefined,undefined,undefined,'rides'));
+ await assert.rejects(()=>operations.supportCases({},true,undefined,'all',7,'shopping'));
+ data={items:[item],more:false};
+ assert.deepEqual(await operations.supportCases({},true,undefined,'open',undefined,'shopping'),data);
+});

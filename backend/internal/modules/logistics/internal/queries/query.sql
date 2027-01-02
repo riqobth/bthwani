@@ -44,7 +44,11 @@ SELECT logistics.operator_update_parcel_expiry(
     sqlc.narg(quote_minor)::bigint,
     sqlc.narg(quote_currency)::text,
     sqlc.arg(operator_note)::text,
-    sqlc.narg(quote_expires_at)::timestamptz
+    sqlc.narg(quote_expires_at)::timestamptz,
+    sqlc.narg(item_type)::text,
+    sqlc.narg(size_class)::text,
+    sqlc.narg(weight_grams)::integer,
+    sqlc.narg(fragile)::boolean
 )::jsonb AS parcel;
 
 -- name: CaptainListParcels :one
@@ -100,5 +104,6 @@ SELECT logistics.publish_parcel_policy(
     sqlc.arg(allowed_item_types)::text[],
     sqlc.arg(allowed_size_classes)::text[],
     sqlc.arg(max_weight_grams)::integer,
+    sqlc.arg(allow_fragile)::boolean,
     sqlc.arg(return_reasons)::text[]
 )::jsonb AS policy;

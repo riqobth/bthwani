@@ -11,6 +11,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from docker_tests import disposable_postgres
 from synthetic_accounts import provision_accounts
+from demo_media import with_demo_media_assets
 
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
@@ -56,11 +57,56 @@ def main():
             delivery = (ROOT / "infra/dev/demo/delivery.sql").read_text()
             for role, subject in subjects.items():
                 delivery = delivery.replace("@" + role, str(subject))
-            market = (ROOT / "infra/dev/demo/market.sql").read_text()
+            market = with_demo_media_assets((ROOT / "infra/dev/demo/market.sql").read_text(), ROOT)
             staff_policy = (ROOT / "infra/dev/demo/staff-policy.sql").read_text()
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_pickup_cash_checkout_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_pickup_choice_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/finance/testdata/store_pickup_cash_verify.sql").read_text())
+            sql((ROOT / "backend/internal/modules/commerce/testdata/measured_public_discount_verify.sql").read_text())
+            sql("BEGIN;" + (ROOT / "infra/dev/demo/store-pickup-choice.sql").read_text()
+                + (ROOT / "infra/dev/demo/store-pickup-choice.sql").read_text()
+                + "DO $$ BEGIN IF NOT EXISTS(SELECT FROM finance.agreement_activations WHERE version_id='00000000-0000-4000-8000-00000000d697') THEN RAISE EXCEPTION 'Pickup choice seed failed'; END IF; END; $$; ROLLBACK;")
+            sql("BEGIN;" + (ROOT / "infra/dev/demo/checkout-payment-choice.sql").read_text()
+                + (ROOT / "backend/internal/modules/commerce/testdata/explicit_payment_choice_verify.sql").read_text() + "ROLLBACK;")
+            shopping_sites = (ROOT / "infra/dev/demo/shopping-sites.sql").read_text()
+            sql(shopping_sites)
+            if sql("""SELECT count(*)=4 FROM shopping.sites
+              WHERE active AND domain IN ('shein.com','aliexpress.com','amazon.com','noon.com');""") != "t":
+                raise AssertionError("Synthetic shopping sites missing")
+            sql(shopping_sites)
+            if sql("""SELECT count(*)=4 FROM shopping.site_revisions r
+              JOIN shopping.sites s ON s.id=r.site_id
+              WHERE s.domain IN ('shein.com','aliexpress.com','amazon.com','noon.com');""") != "t":
+                raise AssertionError("Synthetic shopping site replay changed revisions")
+            sql("BEGIN;" + """DO $$ DECLARE s shopping.sites; publisher uuid; result jsonb; BEGIN
+              SELECT provider_subject INTO STRICT publisher FROM identity.identity_links WHERE person_id=5;
+              SELECT * INTO STRICT s FROM shopping.sites WHERE domain='shein.com';
+              result:=shopping.save_site(publisher,s.id,NULL,s.revision,s.name,'shein-demo.example',false);
+              IF jsonb_typeof(result) IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION 'Synthetic site edit failed';
+              END IF;
+            END $$;""" + shopping_sites + """DO $$ BEGIN
+              IF NOT EXISTS(SELECT FROM shopping.sites WHERE domain='shein-demo.example' AND NOT active)
+                OR EXISTS(SELECT FROM shopping.sites WHERE domain='shein.com') THEN
+                RAISE EXCEPTION 'Synthetic site replay overwrote Operator edits';
+              END IF;
+            END $$; ROLLBACK;""")
+            if sql("""SELECT NOT EXISTS(SELECT FROM merchants.store_drafts
+              WHERE request_id='00000000-0000-4000-8000-00000000d031');""") != "t":
+                raise AssertionError("Contact-only test Store leaked into the daily market")
+            contact_fixture = (ROOT / "infra/dev/testdata/contact-only-store.sql").read_text()
+            sql(contact_fixture)
+            if sql("""SELECT bool_and(shopping.has_grant(
+              (SELECT provider_subject FROM identity.identity_links WHERE person_id=5), capability))
+              AND shopping.site_operator((SELECT provider_subject FROM identity.identity_links WHERE person_id=5))
+              FROM unnest(ARRAY['sourcing_manage','hub_receive','group_assign']) AS capabilities(capability);""") != "t":
+                raise AssertionError("Synthetic Operator assisted-shopping permissions missing")
+            sql((ROOT / "backend/internal/modules/shopping/testdata/quote_acceptance_verify.sql").read_text())
+            sql("BEGIN;" + (ROOT / "backend/internal/modules/shopping/testdata/payment_verify.sql").read_text() + "ROLLBACK;")
+            sql("BEGIN;" + (ROOT / "backend/internal/modules/shopping/testdata/group_lifecycle_verify.sql").read_text() + "ROLLBACK;")
             sql((ROOT / "infra/dev/demo/loyalty-programs.sql").read_text())
             support_demo = (ROOT / "infra/dev/demo/store-support-access.sql").read_text()
             support_check = """DO $$ DECLARE owner_id uuid; op_id uuid; c bigint; g jsonb; BEGIN
@@ -226,28 +272,20 @@ def main():
             sql("BEGIN;" + safety + safety + safety_review + safety + safety_replay + "ROLLBACK;")
             ownership = (ROOT / "infra/dev/demo/store-ownership-transfer.sql").read_text()
             ownership_check = """DO $$ DECLARE op uuid; old_owner bigint; new_owner bigint; shop bigint;
-              evidence jsonb; r jsonb; proposal jsonb; req uuid:=gen_random_uuid(); old_subject uuid; new_subject uuid; BEGIN
+              evidence jsonb; r jsonb; req uuid:=gen_random_uuid(); BEGIN
               SELECT provider_subject INTO STRICT op FROM identity.identity_links WHERE person_id=5;
               SELECT merchant_id INTO STRICT old_owner FROM merchants.store_owners o JOIN merchants.store_drafts d
                ON d.store_id=o.store_id WHERE d.original_name='مخبز التجربة';
               SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='مخبز التجربة';
               SELECT id INTO STRICT new_owner FROM merchants.merchants WHERE person_id=7101 AND state='active';
-              evidence:=jsonb_build_object('fromVerificationRef',gen_random_uuid(),'fromConsentRef',gen_random_uuid(),
-               'toVerificationRef',gen_random_uuid(),'toConsentRef',gen_random_uuid(),'obligationsReviewRef',gen_random_uuid());
-              SELECT l.provider_subject INTO STRICT old_subject FROM merchants.merchants m
-               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=old_owner;
-              SELECT l.provider_subject INTO STRICT new_subject FROM merchants.merchants m
-               JOIN identity.identity_links l ON l.person_id=m.person_id WHERE m.id=new_owner;
-              proposal:=merchants.propose_store_transfer(op,shop,req,0,old_owner,new_owner,
-               (evidence->>'fromVerificationRef')::uuid,(evidence->>'toVerificationRef')::uuid,
-               (evidence->>'obligationsReviewRef')::uuid,'Synthetic review',
-               merchants.transfer_obligations_preview(op,shop)->>'obligationsSnapshot');
-              IF proposal->>'requestId' IS DISTINCT FROM req::text THEN RAISE EXCEPTION 'Synthetic proposal failed: %',proposal; END IF;
-              PERFORM merchants.consent_store_transfer(old_subject,req);
-              proposal:=merchants.consent_store_transfer(new_subject,req);
-              evidence:=evidence || jsonb_build_object('fromConsentRef',proposal->>'fromConsentRef','toConsentRef',proposal->>'toConsentRef');
+              evidence:=jsonb_build_object('operatorConfirmed',true,
+               'obligationsSnapshot',finance.store_transfer_obligations(shop,old_owner)::text);
               r:=merchants.transfer_store_ownership(op,shop,req,0,old_owner,new_owner,evidence,'Synthetic review');
-              IF r->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'Synthetic ownership transfer failed: %',r; END IF;
+              IF r->>'revision' IS DISTINCT FROM '1' OR r->>'operatorConfirmed' IS DISTINCT FROM 'true'
+               OR r->>'obligationsSnapshot' IS DISTINCT FROM evidence->>'obligationsSnapshot'
+              THEN RAISE EXCEPTION 'Synthetic direct ownership transfer failed: %',r; END IF;
+              IF to_regprocedure('merchants.propose_store_transfer(uuid,bigint,uuid,bigint,bigint,bigint,uuid,uuid,uuid,text,text)') IS NOT NULL
+              THEN RAISE EXCEPTION 'Obsolete ownership proposal procedure remains'; END IF;
               END $$;"""
             ownership_replay = """DO $$ BEGIN
               IF (SELECT count(*) FROM merchants.store_ownership_transfers)<>1 OR NOT EXISTS(
@@ -573,6 +611,25 @@ def main():
                 raise AssertionError("Replay restored removed purchase limit")
             if snapshot() != before:
                 raise AssertionError("Replay duplicated market records")
+            reservations = (ROOT / "infra/dev/demo/reservations.sql").read_text()
+            reservation_content = with_demo_media_assets(
+                (ROOT / "infra/dev/demo/reservations-content.sql").read_text(), ROOT)
+            sql(reservations)
+            sql(reservation_content)
+            sql(reservations)
+            sql(reservation_content)
+            if sql("""SELECT count(*)=2 FROM content.banners b
+              WHERE b.placement='reservations' AND b.status='published' AND b.destination_kind='reservation_offer'
+              AND EXISTS(SELECT FROM content.banner_image_history h WHERE h.banner_id=b.id AND h.digest<>'')
+              AND (SELECT count(*) FROM content.banner_creations c WHERE c.banner_id=b.id)=1;""") != "t":
+                raise AssertionError("Reservation banners are missing or their image receipts are invalid")
+            if sql("""SELECT count(*)=1 FROM content.discovery_reels r
+              WHERE r.target_type='reservation_offer' AND r.status='published' AND r.rights_confirmed
+                AND octet_length(r.video_data)<=5242880
+                AND content.reel_destination_eligible(r.store_id,r.target_type,r.target_id)
+                AND EXISTS(SELECT FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],20)) p
+                  WHERE (p->>'id')::bigint=r.id);""") != "t":
+                raise AssertionError("Reservation Reel is missing or not publicly eligible")
             result = sql("""SELECT i.price_minor=777 AND NOT d.marketplace_consent AND NOT d.search_indexing_enabled
               FROM merchants.store_drafts d JOIN catalog.store_items i ON i.store_id=d.store_id
               WHERE d.request_id='00000000-0000-4000-8000-00000000d002' ORDER BY i.id LIMIT 1;""")

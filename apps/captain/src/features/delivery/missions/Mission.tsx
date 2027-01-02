@@ -74,13 +74,13 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
     {!simulation?<DirectionsButton context={orderId+':custody-return'} busy={busy}
      destination={[task.pickupLocation.address,task.pickupLocation.city].join('، ')} label="الاتجاهات إلى المتجر"/>:null}
    </>:<Body color="warning">عنوان الإرجاع غير متوفر. تواصل مع الدعم لتأكيد الموقع.</Body>}
-   <CaptainCustodyReturn key={orderId} client={client} session={session} orderId={orderId}/>
+   <CaptainCustodyReturn key={`custody-return-${orderId}`} client={client} session={session} orderId={orderId}/>
   </Stack>:null}
   {safety.state==='held'&&(stage==='assigned'||stage==='offered')?<Stack gap="sm">
    {declining===revision?<><Body>أكّد أنك لم تستلم الطلب.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>{setDeclining(undefined);send(orderId,{action:'decline',revision})}}>تأكيد ترك المهمة</Button>
-    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button></>:
-    <Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
+    <Button variant="secondary" onPress={()=>setDeclining(undefined)}>رجوع</Button></>:
+    <Button variant="secondary" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
   </Stack>:null}
  </Card>;
  return <Card elevated={stage!=='offered'} gap="md">
@@ -104,12 +104,17 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
    </Body>
   </Row>:null}
   {task.deliveryWindow?<Body color="muted">موعد التوصيل المعتمد: {formatDate(task.deliveryWindow.start)} – {formatDate(task.deliveryWindow.end)}</Body>:null}
+  {task.onTheWayRequest?<Stack gap="xs" padding="sm" radius="control" background="tint">
+   <Body emphasis="strong">طلب على طريقي من العميل</Body>
+   <Body>{task.onTheWayRequest}</Body>
+   <Body size="caption" color="muted">طلب اختياري للتواصل فقط. لا يتضمن موافقة على شراء أو تحصيل مبلغ.</Body>
+  </Stack>:null}
   {task.cashDue?<Body emphasis="strong">المبلغ المطلوب تحصيله عند التسليم · {formatMoney(task.cashDue.amountMinor,task.cashDue.currency)}</Body>:null}
   {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
    {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
   </Stack>:null}
-  {!simulation&&client&&['assigned','authorized','picked_up'].includes(stage)?<CaptainDeliveryReschedule key={orderId} client={client} session={session} storeId={task.storeId} orderId={orderId} busy={busy}/>:null}
+  {!simulation&&client&&['assigned','authorized','picked_up'].includes(stage)?<CaptainDeliveryReschedule key={`reschedule-${orderId}`} client={client} session={session} storeId={task.storeId} orderId={orderId} busy={busy}/>:null}
   {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Stack gap="md">
    {stage!=='picked_up'?<Stack flexDirection="row" gap="sm">
     <Feather name="map-pin" size={22} color={t.action}/>
@@ -139,15 +144,15 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
    {task.targeted?(declining===revision?<>
     <Body color="muted">عند الرفض، يمكن للمتجر إعادة طرح الطلب للتوزيع التلقائي أو اختيار كابتن آخر.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد رفض العرض</Button>
-    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button>
-   </>:<Button variant="ghost" disabled={busy||seconds<=0} onPress={()=>setDeclining(revision)}>رفض العرض الموجّه</Button>):null}
+    <Button variant="secondary" onPress={()=>setDeclining(undefined)}>رجوع</Button>
+   </>:<Button variant="secondary" disabled={busy||seconds<=0} onPress={()=>setDeclining(revision)}>رفض العرض الموجّه</Button>):null}
   </Stack>:null}
   {stage==='assigned'?<Stack gap="sm">
    {declining===revision?<>
     <Body>أكّد فقط إذا لم تستلم الطلب.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد ترك المهمة</Button>
-    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button>
-   </>:<Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
+    <Button variant="secondary" onPress={()=>setDeclining(undefined)}>رجوع</Button>
+   </>:<Button variant="secondary" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
   </Stack>:null}
   {stage==='authorized'?(task.pickupLocation
    ?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>
@@ -156,10 +161,10 @@ export function Mission({task,send,busy:externalBusy,seconds,session,client,simu
     {confirmingPickup===revision?<>
      <Body>تواصل مع المتجر وتحقق من نقطة الاستلام واستلام الطلب فعليًا قبل المتابعة.</Body>
      <Button variant="primary" disabled={busy} onPress={()=>{setConfirmingPickup(undefined);send(orderId,{action:'pickup',revision})}}>أكدت الموقع مع المتجر واستلمت الطلب</Button>
-     <Button variant="ghost" disabled={busy} onPress={()=>setConfirmingPickup(undefined)}>رجوع</Button>
+     <Button variant="secondary" disabled={busy} onPress={()=>setConfirmingPickup(undefined)}>رجوع</Button>
     </>:<Button variant="secondary" disabled={busy} onPress={()=>setConfirmingPickup(revision)}>استلمت الطلب من المتجر</Button>}
    </Stack>):null}
-  {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={orderId} client={client} session={session} id={orderId}
+  {!simulation&&client&&stage==='picked_up'?<ArrivalPanel key={`arrival-${orderId}`} client={client} session={session} id={orderId}
    destination={task.deliveryDestination?.latitude!=null&&task.deliveryDestination.longitude!=null?
     {latitude:task.deliveryDestination.latitude,longitude:task.deliveryDestination.longitude}:undefined}/>:null}
   {stage==='picked_up'?<Stack gap="sm">

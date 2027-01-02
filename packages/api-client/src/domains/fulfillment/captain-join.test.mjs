@@ -46,6 +46,7 @@ test("parseCaptainJoinRequest validates attempts and enums", () => {
     phone: "777000111",
     city: "صنعاء",
     vehicleType: "motorcycle",
+    requestedService: "delivery",
     experienceNote: "سنتان في التوصيل",
     purposeAcknowledged: true,
     status: "contacted",
@@ -68,6 +69,8 @@ test("parseCaptainJoinRequest validates attempts and enums", () => {
   });
   assert.equal(req.contactAttempts.length, 1);
   assert.equal(req.revision, 2);
+  assert.throws(() => parseCaptainJoinRequest({...req,requestedService:"both"}));
+  assert.equal(parseCaptainJoinRequest({...req,requestedService:null}).requestedService,null);
   assert.throws(() =>
     parseCaptainJoinRequest({
       ...req,

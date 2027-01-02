@@ -4,7 +4,8 @@ BEGIN;
 SET LOCAL session_replication_role=replica;
 INSERT INTO identity.people(id) VALUES (990001),(990002),(990003),(990004),(990005);
 INSERT INTO identity.identity_links(provider_subject,person_id)
-VALUES ('00000000-0000-4000-8000-000000990001',990001);
+VALUES ('00000000-0000-4000-8000-000000990001',990001),
+       ('00000000-0000-4000-8000-000000990003',990003);
 INSERT INTO operators.operators(id,person_id,state) VALUES (990001,990001,'active');
 INSERT INTO finance.synthetic_captain_pay_approvers(person_id) VALUES (990001);
 INSERT INTO fulfillment.captains(person_id,active) VALUES (990003,true),(990004,true);
@@ -18,7 +19,9 @@ SELECT n,('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,990002,n,'comp
 FROM generate_series(990101,990106) n;
 INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
 SELECT ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,n,CASE WHEN n=990105 THEN 'EUR' ELSE 'USD' END,
- 1250,'order_total','platform',CASE n WHEN 990103 THEN 'cash' WHEN 990104 THEN 'mixed' ELSE 'wallet' END,
+ 1250,'order_total','platform',CASE
+  WHEN n IN (990103,990104) AND current_setting('bthwani.verify_choice_agreement',true)='on' THEN 'choice'
+  WHEN n=990103 THEN 'cash' WHEN n=990104 THEN 'mixed' ELSE 'wallet' END,
  'truncate_minor',tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview'
 FROM generate_series(990101,990106) n;
 INSERT INTO finance.order_commission_terms(order_id,commission_bps,source,agreement_version_id)
@@ -90,6 +93,18 @@ BEGIN
     PERFORM set_config('session_replication_role','origin',true);
     INSERT INTO fulfillment.events(order_id,revision,actor_id,action) VALUES (n,1,990003,'claim');
     PERFORM set_config('session_replication_role','replica',true);
+    IF n IN (990103,990104) THEN
+      UPDATE commerce.orders SET status='ready' WHERE id=n;
+      PERFORM set_config('session_replication_role','origin',true);
+      IF NOT finance.platform_cash_selected(n) OR
+         (finance.captain_order_cash_due('00000000-0000-4000-8000-000000990003',n)->>'amountMinor')::bigint
+           IS DISTINCT FROM (CASE WHEN n=990103 THEN 100::bigint ELSE 60::bigint END) OR
+         finance.captain_order_cash_due('00000000-0000-4000-8000-000000990004',n) IS NOT NULL THEN
+        RAISE EXCEPTION 'Captain cash due or authorization failed for %',n;
+      END IF;
+      PERFORM set_config('session_replication_role','replica',true);
+      UPDATE commerce.orders SET status='completed' WHERE id=n;
+    END IF;
     UPDATE fulfillment.deliveries SET stage='delivered' WHERE order_id=n;
     PERFORM set_config('session_replication_role','origin',true);
   END LOOP;

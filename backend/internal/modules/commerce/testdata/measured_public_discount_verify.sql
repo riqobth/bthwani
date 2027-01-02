@@ -48,7 +48,7 @@ SET session_replication_role=origin;
 
 DO $test$
 DECLARE customer uuid:='00000000-0000-4000-8000-000000928001';
- req uuid:='00000000-0000-4000-8000-000000928085'; body jsonb; result bigint; replay bigint;
+ chosen_mode text; req uuid:='00000000-0000-4000-8000-000000928085'; body jsonb; result bigint; replay bigint;
  central jsonb:='{"name":"Synthetic expiry store","city":"City","address":"Address"}';
 BEGIN
  PERFORM set_config('session_replication_role','replica',true);
@@ -76,5 +76,49 @@ BEGIN
  UPDATE promotions.campaigns SET enabled=false WHERE id=928011;
  replay:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);
  IF replay<>result THEN RAISE EXCEPTION 'Measured replay failed: %',replay; END IF;
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ -- Choice agreements require an explicit wallet selection even for pickup.
+ INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,
+   collector,payment_mode,rounding,effective,scope)
+ VALUES('00000000-0000-4000-8000-000000928090',928002,'USD',500,'order_total','store',
+   'choice','truncate_minor',tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
+ IF finance.consent_merchant_agreement_version('00000000-0000-4000-8000-000000928002',928002,
+   '00000000-0000-4000-8000-000000928090') IS NULL THEN RAISE EXCEPTION 'Consent failed'; END IF;
+ INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
+ VALUES('00000000-0000-4000-8000-000000928090',928002,928003,gen_random_uuid());
+ INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+ SELECT id,store_id,currency,effective,928003,gen_random_uuid() FROM finance.store_agreement_versions
+ WHERE id='00000000-0000-4000-8000-000000928090';
+ req:='00000000-0000-4000-8000-000000928091';
+ body:=(body-'automaticDiscountReview')||jsonb_build_object('requestId',req);
+ IF commerce.save_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'Review failed'; END IF;
+ replay:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);
+ IF replay<>-3 OR commerce.customer_order_request(customer,req)>0
+ THEN RAISE EXCEPTION 'Omitted measured choice accepted: %',replay; END IF;
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ req:='00000000-0000-4000-8000-000000928092';
+ body:=body||jsonb_build_object('requestId',req,'paymentMode','wallet');
+ IF commerce.save_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'Wallet review failed'; END IF;
+ replay:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);
+ IF replay<=0 THEN RAISE EXCEPTION 'Explicit measured wallet rejected: %',replay; END IF;
+ IF commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central)<>replay
+ THEN RAISE EXCEPTION 'Measured wallet replay changed'; END IF;
+
+ PERFORM commerce.close_checkout_attempt(customer,req);
+ FOREACH chosen_mode IN ARRAY ARRAY['cash','mixed'] LOOP
+  req:=gen_random_uuid();
+  body:=(body-'walletMinor')||jsonb_build_object('requestId',req,'paymentMode',chosen_mode,'riskConfirmed',true);
+  IF chosen_mode='mixed' THEN body:=body||jsonb_build_object('walletMinor',40); END IF;
+  IF commerce.save_checkout_attempt(customer,req,body)<>1 THEN RAISE EXCEPTION 'Review % failed',chosen_mode; END IF;
+  result:=commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central);
+  IF result<=0 OR NOT EXISTS(SELECT FROM finance.order_tenders WHERE order_id=result AND order_tenders.mode=chosen_mode)
+  THEN RAISE EXCEPTION 'Measured % failed: %',chosen_mode,result; END IF;
+  IF chosen_mode='mixed' AND NOT EXISTS(SELECT FROM finance.order_tender_splits WHERE order_id=result AND wallet_minor=40 AND cash_minor=60)
+  THEN RAISE EXCEPTION 'Measured split failed'; END IF;
+  IF commerce.create_measured_pickup_order(customer,928002,req,928002,'mass',1000,1,100,'USD',NULL,NULL,central)<>result
+  THEN RAISE EXCEPTION 'Measured % replay failed',chosen_mode; END IF;
+  PERFORM commerce.close_checkout_attempt(customer,req);
+ END LOOP;
+
 END $test$;
 ROLLBACK;

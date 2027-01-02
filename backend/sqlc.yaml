@@ -11,6 +11,42 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: database/migrations
+    queries: internal/modules/reservations/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/reservations/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/classifieds/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/classifieds/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/workforce/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/workforce/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/accounting/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/accounting/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
     queries: internal/modules/identity/internal/queries/query.sql
     gen:
       go:

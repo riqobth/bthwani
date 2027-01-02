@@ -24,11 +24,11 @@ function weight(value:unknown):boolean{return typeof value==='number'&&Number.is
 function sameChoices(a:string[],b:string[]):boolean{return JSON.stringify([...a].sort())===JSON.stringify([...b].sort())}
 function rules(v:Record<string,unknown>):boolean{
  return choices(v.allowedItemTypes,items,true)&&choices(v.allowedSizeClasses,sizes,true)&&
-  weight(v.maxWeightGrams)&&choices(v.returnReasons,reasons,false);
+  weight(v.maxWeightGrams)&&typeof v.allowFragile==='boolean'&&choices(v.returnReasons,reasons,false);
 }
 function policy(v:unknown):ParcelPolicy|null{
  if(v===null)return null;
- if(!record(v)||Array.isArray(v)||Object.keys(v).length!==6||!storeId(v.version)||!rules(v)||!isTimestamp(v.publishedAt))return invalid();
+ if(!record(v)||Array.isArray(v)||Object.keys(v).length!==7||!storeId(v.version)||!rules(v)||!isTimestamp(v.publishedAt))return invalid();
  return v as ParcelPolicy;
 }
 export function parcelPolicyOperations({api,headers,writeHeaders,bounded}:ClientContext){
@@ -44,7 +44,7 @@ export function parcelPolicyOperations({api,headers,writeHeaders,bounded}:Client
    return policy(r.data);
   }),
   publishOperatorParcelPolicy:(s:Session,b:PublishParcelPolicyInput)=>bounded(async signal=>{
-   if(!record(b)||Object.keys(b).length!==6||!isNonNilUuid(b.requestId)||b.requestId!==b.requestId.toLowerCase()||
+   if(!record(b)||Object.keys(b).length!==7||!isNonNilUuid(b.requestId)||b.requestId!==b.requestId.toLowerCase()||
     !nonnegativeMinor(b.expectedVersion)||b.expectedVersion>=Number.MAX_SAFE_INTEGER||!rules(b))throw new ServiceError(400);
    const r=await api.POST('/operator/logistics/parcel-policy',{signal,headers:writeHeaders(s),body:b});
    if(!r.response.ok)throw new ServiceError(r.response.status);

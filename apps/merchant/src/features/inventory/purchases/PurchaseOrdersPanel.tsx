@@ -107,11 +107,11 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
    recovery?<Button disabled={busy||running} onPress={submit}>إعادة التحقق من أمر الشراء المعلق</Button>:null}
   <Button variant="secondary" disabled={busy||running} onPress={()=>loadSuppliers()}>{suppliers?'تحديث الموردين':'عرض الموردين'}</Button>
   {suppliers?.map(s=><Stack key={s.id} gap="xs">
-   <Button variant={supplierId===s.id?'primary':'ghost'} disabled={blocked||!s.active} onPress={()=>{setSupplierId(s.id);setReview(false)}}>{s.name}{s.active?'':' · غير نشط'}</Button>
-   <Button variant="ghost" aria-label={`${s.active?'تعطيل المورد':'تفعيل المورد'} ${s.name}`} disabled={blocked} onPress={()=>{setStatusTarget(s);setSupplierReview(true)}}>{s.active?'تعطيل المورد':'تفعيل المورد'}</Button>
+   <Button compact variant={supplierId===s.id?'primary':'secondary'} disabled={blocked||!s.active} onPress={()=>{setSupplierId(s.id);setReview(false)}}>{s.name}{s.active?'':' · غير نشط'}</Button>
+   <Button compact variant="secondary" aria-label={`${s.active?'تعطيل المورد':'تفعيل المورد'} ${s.name}`} disabled={blocked} onPress={()=>{setStatusTarget(s);setSupplierReview(true)}}>{s.active?'تعطيل المورد':'تفعيل المورد'}</Button>
   </Stack>)}
   {suppliers?.length===100||suppliers&&suppliers.length>100&&suppliers.length%100===0?
-   <Button variant="ghost" disabled={blocked} onPress={()=>loadSuppliers(suppliers?.at(-1)?.id)}>موردون إضافيون</Button>:null}
+   <Button compact variant="secondary" disabled={blocked} onPress={()=>loadSuppliers(suppliers?.at(-1)?.id)}>موردون إضافيون</Button>:null}
   {!suppliers?<Body>اعرض الموردين لاختيار مورد لأمر جديد.</Body>:<>
    <Field aria-label="اسم المورد الجديد" value={supplierName} disabled={blocked} onChangeText={v=>{setSupplierName(v);setStatusTarget(null);setSupplierReview(false)}}/>
    <Button variant="secondary" disabled={blocked||!supportsMerchantRequestId()||!validSupplierInput({requestId:stockId,name:supplierName})}
@@ -120,7 +120,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   {supplierReview?<Stack gap="sm">
    <Body>{statusTarget?`${statusTarget.active?'تعطيل':'تفعيل'} ${statusTarget.name}`:`إضافة ${supplierName}`}؟</Body>
    <Button disabled={blocked} onPress={submit}>تأكيد المورد</Button>
-   <Button variant="ghost" onPress={()=>setSupplierReview(false)}>رجوع</Button>
+   <Button compact variant="secondary" onPress={()=>setSupplierReview(false)}>رجوع</Button>
   </Stack>:null}
   <Button variant="secondary" disabled={busy||running} onPress={()=>load()}>{rows?'تحديث الأوامر':'عرض أوامر الشراء'}</Button>
   {rows?.map(p=><Stack key={p.id} gap="xs">
@@ -128,15 +128,15 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
    {p.cancelled>0?<Body>أُلغي المتبقي · {p.cancelled} {p.unit}</Body>:null}
    {p.received+p.cancelled<p.quantity?<>
     <Button variant="secondary" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id)}}>استلام من هذا الأمر</Button>
-    <Button variant="ghost" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id);setRejecting(true)}}>تسجيل رفض تسليم</Button>
-    <Button variant="ghost" disabled={blocked||!supportsMerchantRequestId()} onPress={()=>{choose(null);setCancelTarget(p);setReview(false)}}>إلغاء المتبقي</Button>
+    <Button compact variant="secondary" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id);setRejecting(true)}}>تسجيل رفض تسليم</Button>
+    <Button compact variant="secondary" disabled={blocked||!supportsMerchantRequestId()} onPress={()=>{choose(null);setCancelTarget(p);setReview(false)}}>إلغاء المتبقي</Button>
    </>:null}
    <PurchaseReceiptHistoryPanel key={p.id+':'+p.received} orderId={p.id} read={(orderId,before)=>actions.receipts(itemId,orderId,before)} busy={busy||running}/>
-   <Button variant="ghost" disabled={busy||running} onPress={()=>void loadRejections(p.id)}>سجل رفض التسليم</Button>
+   <Button compact variant="secondary" disabled={busy||running} onPress={()=>void loadRejections(p.id)}>سجل رفض التسليم</Button>
    {rejections?.orderId===p.id?<>
     {rejections.rows.map(r=><Body key={r.requestId}>{r.reference} · {r.quantity} · {r.reason}</Body>)}
     {!rejections.rows.length?<Body>لا توجد عمليات رفض مسجلة.</Body>:null}
-    {rejections.rows.length>0&&rejections.rows.length%100===0?<Button variant="ghost" onPress={()=>void loadRejections(p.id,rejections.rows.at(-1)?.requestId)}>سجل أقدم</Button>:null}
+    {rejections.rows.length>0&&rejections.rows.length%100===0?<Button compact variant="secondary" onPress={()=>void loadRejections(p.id,rejections.rows.at(-1)?.requestId)}>سجل أقدم</Button>:null}
    </>:null}
   </Stack>)}
   {cancelTarget?<Stack gap="sm">
@@ -151,9 +151,9 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   <Field aria-label="الكمية" keyboardType="numeric" value={quantity} disabled={blocked} onChangeText={v=>{setQuantity(v);setReview(false)}}/>
   {selected&&!rejecting?<Stack gap="xs">
    <Body>موقع الاستلام · {branchName??'الرصيد المركزي'}</Body>
-   <Button variant="ghost" disabled={blocked||locationLoading} onPress={()=>void loadLocations()}>{location?'تحديث مواقع الاستلام':'عرض مواقع الاستلام'}</Button>
-   {location?<><Button variant={!branch?'primary':'ghost'} disabled={blocked} onPress={()=>{setBranch(undefined);setReview(false)}}>الرصيد المركزي</Button>
-    {location.branches.filter(b=>b.enabled).map(b=><Button key={b.id} variant={branch===b.id?'primary':'ghost'} disabled={blocked}
+   <Button compact variant="secondary" disabled={blocked||locationLoading} onPress={()=>void loadLocations()}>{location?'تحديث مواقع الاستلام':'عرض مواقع الاستلام'}</Button>
+   {location?<><Button compact variant={!branch?'primary':'secondary'} disabled={blocked} onPress={()=>{setBranch(undefined);setReview(false)}}>الرصيد المركزي</Button>
+    {location.branches.filter(b=>b.enabled).map(b=><Button key={b.id} compact variant={branch===b.id?'primary':'secondary'} disabled={blocked}
      onPress={()=>{setBranch(b.id);setReview(false)}}>{b.name}</Button>)}</>:null}
   </Stack>:null}
   {selected?<Field aria-label="مرجع التسليم" value={reference} disabled={blocked} onChangeText={v=>{setReference(v);setReview(false)}}/>:null}
@@ -173,7 +173,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   {lots?<Body size="caption">تعرض هذه القائمة كميات الاستلام التاريخية.</Body>:null}
   {lots?.map(l=><Body key={l.requestId}>{l.lotCode} · {l.quantity} · {l.expiresOn??'دون صلاحية محددة'} · {l.reference}
    {l.expiresOn&&l.expiresOn<today()?' · انتهت الصلاحية':''}</Body>)}
-  {lots&&lots.length>0&&lots.length%100===0?<Button variant="ghost" onPress={()=>void loadLots(lots.at(-1)?.requestId)}>دفعات أقدم</Button>:null}
+  {lots&&lots.length>0&&lots.length%100===0?<Button compact variant="secondary" onPress={()=>void loadLots(lots.at(-1)?.requestId)}>دفعات أقدم</Button>:null}
   {lots&&!lots.length?<Body>لا توجد دفعات مسجلة لهذا الصنف.</Body>:null}
  </Card>;
 }

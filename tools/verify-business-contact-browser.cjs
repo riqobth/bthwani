@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {chromium}=require(process.env.BTHWANI_PLAYWRIGHT_MODULE||path.join(process.cwd(),'.git/bthwani-browser-tools/node_modules/playwright-core'));
+const storeName=process.env.STORE_NAME||'متجر اختبار التواصل';
 const store=Number(process.env.STORE_ID),port=process.env.BTHWANI_PORT||'60279',axe=process.env.BTHWANI_AXE_PATH;
 if(!Number.isSafeInteger(store)||store<1||!/^\d+$/.test(port)||!axe)throw new Error('Provide synthetic STORE_ID, local port and axe path');
 (async()=>{
@@ -15,8 +16,8 @@ if(!Number.isSafeInteger(store)||store<1||!/^\d+$/.test(port)||!axe)throw new Er
   cdp.on('Page.windowOpen',e=>navigations.push(e.url));
   const origin='http://customer.localhost:'+port;
   await page.goto(origin+'/?browse=1&search=1');
-  await page.getByLabel('البحث في المتاجر').fill('ورشة التواصل التجريبية');
-  const result=page.getByRole('button',{name:'فتح ورشة التواصل التجريبية'});
+  await page.getByLabel('البحث في المتاجر').fill(storeName);
+  const result=page.getByRole('button',{name:'فتح '+storeName});
   await result.waitFor({timeout:60000});
   await result.click();
   const phone=page.getByRole('button',{name:/اتصال بالمتجر/}),whatsapp=page.getByRole('button',{name:/واتساب المتجر/});

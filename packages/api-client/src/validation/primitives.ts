@@ -6,7 +6,7 @@ export function storeId(v:unknown):v is number{return typeof v==='number'&&Numbe
 // An explicitly provided atomic amount may be zero; identifiers may not.
 export function nonnegativeMinor(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0}
 export function validCurrencyCode(value:unknown):value is string{
- return typeof value==='string'&&value.length===3&&/^[A-Z]{3}$/.test(value);
+ return typeof value==='string'&&/^(?:[A-Z]{3}|YER-SANAA|YER-ADEN)$/.test(value);
 }
 // A wire price is either unquoted or an intact, precisely representable amount/currency pair.
 export function validOptionalPrice(amount:unknown,currency:unknown):boolean{

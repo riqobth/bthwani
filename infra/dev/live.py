@@ -32,6 +32,7 @@ from lifecycle import (
     wait_database_ready,
 )
 from synthetic_accounts import provision_accounts
+from demo_media import with_demo_media_assets
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -105,6 +106,15 @@ def config():
             json.dump({k: secrets.token_hex(16) for k in
                        ["admin", "runtime", "kratos", "cookie", "cipher", "password"]}, f)
     keys = json.loads(path.read_text())
+    diagnostic_password = state / "postgres-diagnostics-password"
+    if not diagnostic_password.exists():
+        fd = os.open(diagnostic_password, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_hex(24))
+    diagnostic_password.chmod(0o600)
+    keys["diagnostics"] = diagnostic_password.read_text().strip()
+    if not re.fullmatch(r"[0-9a-f]{48}", keys["diagnostics"]):
+        raise SystemExit("Invalid local PostgreSQL diagnostics password")
     write_if_changed(state / "password", keys["admin"])
     write_if_changed(state / "init.sql",
         f"CREATE ROLE scope_runtime LOGIN PASSWORD '{keys['runtime']}';\n"
@@ -154,11 +164,68 @@ def wait(port, path, expected, host=None):
 
 
 def unit(name):
-    if name not in services and name != "android-bridge":
+    if name not in services and name not in ("android-bridge", "browser"):
         raise ValueError("unknown development service")
     if not re.fullmatch(r"bthwani-live-[0-9a-f]{12}(?:-[a-z][a-z0-9-]{0,23})?", project):
         raise ValueError("invalid development project")
     return project + "-" + name + ".service"
+
+
+def open_apps(selected_roles):
+    """Open selected Web apps in one persistent browser and sign in normally."""
+    if not selected_roles:
+        return
+    if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        print("Web apps are ready at the listed URLs and will sign in with local synthetic accounts when opened.")
+        print("Browser window not opened because this session has no graphical desktop.")
+        return
+    browser_module = root / ".git/bthwani-browser-tools/node_modules/playwright-core"
+    node = env.get("BTHWANI_NODE")
+    if not node or not browser_module.is_dir() or not Path("/usr/bin/google-chrome").is_file():
+        print("Browser not opened: the local Chrome automation toolchain is unavailable.")
+        return
+
+    marker = state / "browser-roles"
+    previous = marker.read_text().split() if marker.exists() else []
+    desired = list(dict.fromkeys([*previous, *selected_roles])) if active("browser") else list(selected_roles)
+    if active("browser") and desired == previous:
+        print("Browser already open with the selected local apps.")
+        return
+    if active("browser"):
+        run("systemctl", "--user", "stop", unit("browser"))
+    ready_file = state / "browser-ready.json"
+    ready_file.unlink(missing_ok=True)
+    browser_profile = state / "browser-profile"
+    browser_profile.mkdir(mode=0o700, exist_ok=True)
+    browser_profile.chmod(0o700)
+    marker.write_text(" ".join(desired) + "\n")
+    marker.chmod(0o600)
+    command = [node, root / "infra/dev/open-local-apps.cjs", str(state),
+               str(browser_profile), ",".join(desired), str(browser_module)]
+    args = ["systemd-run", "--user", "--collect", "--unit", unit("browser"),
+            "--working-directory", root]
+    for key in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"):
+        if env.get(key):
+            args.extend(("--setenv=" + key + "=" + env[key],))
+    try:
+        run(*args, *command)
+    except (OSError, sp.CalledProcessError):
+        print("Browser launch failed, but the local apps are ready. Check the browser service journal.")
+        return
+    for _ in range(120):
+        if ready_file.exists():
+            try:
+                result = json.loads(ready_file.read_text())
+            except (OSError, json.JSONDecodeError):
+                result = {}
+            if result.get("ready"):
+                for role in desired:
+                    print(f"Browser {role.title()}: {'signed in' if result.get('roles', {}).get(role) else 'opened; sign-in needs attention'}")
+                return
+        if not active("browser"):
+            break
+        time.sleep(.25)
+    print("Browser launch did not finish. Check the local browser service journal.")
 
 
 def start_android_bridge():
@@ -202,6 +269,12 @@ def release_failed_unit(name):
 
 
 def start(name, cwd, command, extra, wait_ready=True):
+    settings = state / (name + ".env")
+    environment = "".join(f"{key}={value}\n" for key, value in extra.items())
+    if active(name) and (not settings.exists() or settings.read_text() != environment):
+        # A transient unit does not reread its EnvironmentFile. Restart when
+        # local configuration changes so Metro receives the current dev role.
+        run("systemctl", "--user", "stop", unit(name))
     action = service_start_action(active(name), ready(*services[name]))
     if action == "restart":
         # An owned supervisor can remain active after its child failed to build.
@@ -218,8 +291,8 @@ def start(name, cwd, command, extra, wait_ready=True):
         except OSError:
             raise SystemExit(f"Port {port} became unavailable before starting {name}.") from None
         release_failed_unit(name)
-        settings = state / (name + ".env")
-        settings.write_text("".join(f"{k}={v}\n" for k, v in extra.items()))
+        settings.write_text(environment)
+        settings.chmod(0o600)
         run("systemd-run", "--user", "--collect", "--unit", unit(name),
             "--working-directory", cwd, "-p", "EnvironmentFile=" + str(settings),
             "-p", "TimeoutStopSec=10", *command)
@@ -480,6 +553,23 @@ def ensure_shared(selected_roles):
             recorded.replace(applied)
     if check_schema(root / "backend", manifest) != schema:
         raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
+    # Local-only extension and a role limited to the redacted projection.
+    diagnostic_password = keys["diagnostics"]
+    execute_seed_sql(f"""
+      CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
+      DO $role$ BEGIN
+       IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='platform_diagnostics') THEN
+        CREATE ROLE platform_diagnostics LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
+         PASSWORD '{diagnostic_password}';
+       END IF;
+      END $role$;
+      ALTER ROLE platform_diagnostics PASSWORD '{diagnostic_password}';
+      ALTER ROLE platform_diagnostics SET default_transaction_read_only=on;
+      GRANT CONNECT ON DATABASE stores TO platform_diagnostics;
+      GRANT USAGE ON SCHEMA platform TO platform_diagnostics;
+      GRANT EXECUTE ON FUNCTION platform.postgres_diagnostics() TO platform_diagnostics;
+      GRANT EXECUTE ON FUNCTION platform.webhook_queue_diagnostics() TO platform_diagnostics;
+    """)
     identity_version = hashlib.sha256(
         (state / "identity/kratos.json").read_bytes() +
         (state / "identity/identity.schema.json").read_bytes() +
@@ -514,13 +604,24 @@ def ensure_shared(selected_roles):
         account_roles.add("merchant")
     if args.loyalty_earning_demo or args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or initialize_market:
         account_roles.update(("merchant", "customer", "captain"))
+    if args.reservations_demo or (profile == "development" and not args.no_market):
+        account_roles.update(("merchant", "customer", "operator"))
     if args.loyalty_earning_demo or initialize_market or args.store_ownership_demo or args.staff_policy_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo:
         account_roles.add("operator")
     if args.wallet_demo or args.order_safety_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo:
         account_roles.add("operator")
     if args.order_safety_demo:
         account_roles.update(("merchant", "customer"))
-    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql)
+    if args.own_store_checkout_demo:
+        account_roles.update(("merchant", "operator"))
+    if args.checkout_choice_demo:
+        account_roles.update(("merchant", "operator", "customer"))
+    if args.captain_service_demo:
+        account_roles.update(("captain", "merchant", "operator", "customer"))
+    subjects = provision_accounts(account_roles, state, keys["password"], register, execute_seed_sql,
+                                  service_scenarios=args.captain_service_demo)
+    if "operator" in account_roles:
+        execute_seed_sql(Path("infra/dev/demo/system-observability.sql").read_text())
     if args.loyalty_earning_demo or args.delivery_demo or args.shift_demo or args.tip_demo or args.fare_demo or args.custody_return_demo or args.reschedule_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or initialize_market:
         delivery_demo({role: subjects[role] for role in ("customer", "captain")})
     if args.shift_demo:
@@ -535,14 +636,20 @@ def ensure_shared(selected_roles):
     if initialize_market or args.staff_policy_demo:
         execute_seed_sql(Path("infra/dev/demo/staff-policy.sql").read_text())
     if initialize_market:
-        execute_seed_sql(Path("infra/dev/demo/market.sql").read_text())
+        market_sql = Path("infra/dev/demo/market.sql").read_text()
+        execute_seed_sql(with_demo_media_assets(market_sql, root))
         execute_seed_sql(Path("infra/dev/demo/loyalty-programs.sql").read_text())
     if market_enabled:
+        execute_seed_sql(Path("infra/dev/demo/shopping-sites.sql").read_text())
+        banner_sql=Path("infra/dev/demo/discovery-offer-banners.sql").read_text()
+        execute_seed_sql(with_demo_media_assets(banner_sql, root))
         execute_seed_sql(Path("infra/dev/demo/prize-wheel.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/delivery-subscriptions.sql").read_text())
         execute_seed_sql(Path("infra/dev/demo/delivery-funding.sql").read_text())
     if args.order_safety_demo:
         execute_seed_sql(Path("infra/dev/demo/order-safety.sql").read_text())
+    if args.own_store_checkout_demo:
+        execute_seed_sql(Path("infra/dev/demo/own-store-checkout.sql").read_text())
     if args.reschedule_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-reschedule.sql").read_text())
     if args.gift_credits_demo:
@@ -559,6 +666,10 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/support-temp-access.sql").read_text())
     if args.support_conversations_demo:
         execute_seed_sql(Path("infra/dev/demo/support-conversations.sql").read_text())
+    if args.reservations_demo or (profile == "development" and not args.no_market):
+        execute_seed_sql(Path("infra/dev/demo/reservations.sql").read_text())
+        reservation_content = Path("infra/dev/demo/reservations-content.sql").read_text()
+        execute_seed_sql(with_demo_media_assets(reservation_content, root))
     if args.developer_demo:
         key_path = state / "developer-webhook-key"
         if not key_path.exists():
@@ -596,6 +707,10 @@ def ensure_shared(selected_roles):
         execute_seed_sql(Path("infra/dev/demo/cod-discrepancy.sql").read_text())
     if args.merchant_agreement_demo:
         execute_seed_sql(Path("infra/dev/demo/merchant-agreement.sql").read_text())
+    if initialize_market or args.checkout_choice_demo:
+        execute_seed_sql(Path("infra/dev/demo/checkout-payment-choice.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/store-pickup-choice.sql").read_text())
+        execute_seed_sql(Path("infra/dev/demo/captain-cod-coverage.sql").read_text())
     if args.delivery_tracking_demo:
         execute_seed_sql(Path("infra/dev/demo/delivery-tracking.sql").read_text())
     payment_tokens = json.loads((state / "synthetic-payment-tokens.json").read_text())
@@ -638,7 +753,7 @@ def ensure_shared(selected_roles):
         video_tool = str(local_video_tool)
     api_version = hashlib.sha256(browser_origins.encode() + payment_tokens["read"].encode() +
                                  payment_tokens["payout"].encode() + (video_tool or "").encode() +
-                                 developer_key.encode()).digest()
+                                 developer_key.encode() + keys["diagnostics"].encode()).digest()
     if active("api") and (not api_config.exists() or api_config.read_bytes() != api_version):
         run("systemctl", "--user", "stop", unit("api"))
     api_paths = APIPaths(state)
@@ -647,6 +762,7 @@ def ensure_shared(selected_roles):
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            **({"BTHWANI_FFMPEG": video_tool} if video_tool else {}),
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
+           "BTHWANI_API_DIAGNOSTICS_DSN": dsn.format("platform_diagnostics", keys["diagnostics"]),
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins,
            **({"BTHWANI_DEVELOPER_WEBHOOK_KEY": developer_key} if developer_key else {}),
@@ -692,18 +808,30 @@ def up(selected_roles):
             app_dir = root / "apps" / role
             ui_bin = app_dir / "node_modules/.bin" / ("vite" if role == "operator" else "expo")
             if role == "operator":
+                credentials = (state / "operator.txt").read_text().splitlines()
+                if len(credentials) != 2 or not all(credentials):
+                    raise SystemExit("Invalid local synthetic operator account file.")
                 did_launch = start(role, app_dir,
                                    [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
-                                   {"PATH": common["PATH"]}, wait_ready=False)
+                                   {"PATH": common["PATH"], "VITE_BTHWANI_DEV_LOGIN_ROLE": "operator",
+                                    "VITE_BTHWANI_DEV_LOGIN_EMAIL": credentials[0],
+                                    "VITE_BTHWANI_DEV_LOGIN_PASSWORD": credentials[1]}, wait_ready=False)
             else:
+                credentials = (state / (role + ".txt")).read_text().splitlines()
+                if len(credentials) != 2 or not all(credentials):
+                    raise SystemExit(f"Invalid local synthetic {role} account file.")
+                app_environment = {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
+                                   "EXPO_NO_DOTENV": "1",
+                                   "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
+                                   "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
+                                   "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery",
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_ROLE": role,
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_EMAIL": credentials[0],
+                                   "EXPO_PUBLIC_BTHWANI_DEV_LOGIN_PASSWORD": credentials[1]}
                 did_launch = start(role, app_dir,
                                    [ui_bin, "start", "--dev-client", "--localhost",
                                     "--port", str(app_config["ui_port"]), "--max-workers", "2"],
-                                   {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
-                                    "EXPO_NO_DOTENV": "1",
-                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity,
-                                    "EXPO_PUBLIC_CUSTOMER_ORIGIN": "http://" + apps["customer"]["host"],
-                                    "EXPO_PUBLIC_ACCOUNT_RECOVERY_URL": "http://" + app_config["host"] + "/recovery"},
+                                   app_environment,
                                    wait_ready=False)
             if did_launch:
                 launched_roles.append(role)
@@ -740,8 +868,11 @@ market_options = parser.add_mutually_exclusive_group()
 market_options.add_argument("--market", action="store_true", help="Initialize the daily synthetic market in this profile")
 market_options.add_argument("--no-market", action="store_true", help="Skip market initialization without deleting existing data")
 parser.add_argument("--wallet-demo", action="store_true", help="Seed local synthetic Customer wallet transfers")
+parser.add_argument("--own-store-checkout-demo", action="store_true",
+                    help="Fund the synthetic Merchant owner Customer account for own-Store checkout")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 parser.add_argument("--shift-demo", action="store_true", help="Prepare a synthetic active Captain shift and its delivery scenario")
+parser.add_argument("--captain-service-demo", action="store_true", help="Prepare separate synthetic delivery and passenger Captains and a second Merchant")
 parser.add_argument("--fare-demo", action="store_true", help="Prepare a synthetic requested ride for Captain fare offers")
 parser.add_argument("--lot-expiry-demo", action="store_true", help="Prepare a synthetic lot nearing expiry")
 parser.add_argument("--bilingual-demo", action="store_true", help="Prepare synthetic bilingual product content")
@@ -760,6 +891,7 @@ parser.add_argument("--delivery-tracking-demo", action="store_true", help="Prepa
 parser.add_argument("--store-ownership-demo", action="store_true", help="Prepare a second synthetic Merchant for Store ownership transfer")
 parser.add_argument("--cod-discrepancy-demo", action="store_true", help="Prepare two delivered synthetic cash orders for Captain collection")
 parser.add_argument("--merchant-agreement-demo", action="store_true", help="Prepare a synthetic Store agreement awaiting owner consent")
+parser.add_argument("--checkout-choice-demo", action="store_true", help="Prepare the synthetic market payment-choice agreement")
 parser.add_argument("--reschedule-demo", action="store_true", help="Prepare an assigned synthetic delivery for rescheduling")
 parser.add_argument("--gift-credits-demo", action="store_true", help="Prepare a synthetic gift credit scenario")
 parser.add_argument("--loyalty-earning-demo", action="store_true", help="Complete and settle a synthetic loyalty-earning Store Order")
@@ -768,6 +900,7 @@ parser.add_argument("--external-delivery-demo", action="store_true", help="Prepa
 parser.add_argument("--store-support-access-demo", action="store_true", help="Prepare a synthetic warranty case for explicit Store support delegation")
 parser.add_argument("--support-temp-access-demo", action="store_true", help="Prepare a synthetic temporary read-only support access grant")
 parser.add_argument("--support-conversations-demo", action="store_true", help="Prepare a synthetic Customer order support conversation")
+parser.add_argument("--reservations-demo", action="store_true", help="Prepare a synthetic lodging offer for the Customer and Merchant reservation journey")
 parser.add_argument("--developer-demo", action="store_true", help="Prepare scoped synthetic Store integration administration")
 parser.add_argument("--custody-return-demo", action="store_true", help="Prepare a held synthetic delivery in Captain custody")
 parser.add_argument("--order-safety-demo", action="store_true", help="Prepare a held synthetic market order for Support review")
@@ -783,10 +916,14 @@ if (args.market or args.no_market) and args.action != "up":
     parser.error("market options require up")
 if args.wallet_demo and args.action != "up":
     parser.error("--wallet-demo requires up")
+if args.own_store_checkout_demo and args.action != "up":
+    parser.error("--own-store-checkout-demo requires up")
 if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.shift_demo and args.action != "up":
     parser.error("--shift-demo requires up")
+if args.captain_service_demo and args.action != "up":
+    parser.error("--captain-service-demo requires up")
 if args.fare_demo and args.action != "up":
     parser.error("--fare-demo requires up")
 if args.lot_expiry_demo and (args.action != "up" or args.no_market):
@@ -823,6 +960,8 @@ if args.cod_discrepancy_demo and (args.action != "up" or args.no_market):
     parser.error("--cod-discrepancy-demo requires up with the synthetic market")
 if args.merchant_agreement_demo and (args.action != "up" or args.no_market):
     parser.error("--merchant-agreement-demo requires up with the synthetic market")
+if args.checkout_choice_demo and (args.action != "up" or args.no_market):
+    parser.error("--checkout-choice-demo requires up with the synthetic market")
 if args.developer_demo and (args.action != "up" or args.no_market):
     parser.error("--developer-demo requires up with the synthetic market")
 if args.reschedule_demo and (args.action != "up" or args.no_market):
@@ -831,6 +970,8 @@ if (args.loyalty_earning_demo or args.gift_credits_demo or args.loyalty_budget_d
     parser.error("synthetic domain demo flags require up with the synthetic market")
 if args.support_conversations_demo and (args.action != "up" or args.no_market):
     parser.error("--support-conversations-demo requires up with the synthetic market")
+if args.reservations_demo and (args.action != "up" or args.no_market):
+    parser.error("--reservations-demo requires up with the synthetic market")
 if args.custody_return_demo and args.action != "up":
     parser.error("--custody-return-demo requires up")
 if args.custody_return_demo and args.no_market:
@@ -858,7 +999,7 @@ if args.action == "up":
                 parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 profile = args.profile if args.profile is not None else "development"
-market_enabled = args.loyalty_earning_demo or args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo or args.store_support_access_demo or args.support_conversations_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
+market_enabled = args.checkout_choice_demo or args.loyalty_earning_demo or args.market or args.developer_demo or args.store_ownership_demo or args.merchant_agreement_demo or args.custody_return_demo or args.reschedule_demo or args.gift_credits_demo or args.loyalty_budget_demo or args.external_delivery_demo or args.support_temp_access_demo or args.store_support_access_demo or args.support_conversations_demo or args.reservations_demo or args.cod_discrepancy_demo or args.delivery_tracking_demo or args.ride_tracking_demo or args.lot_expiry_demo or args.unsafe_lot_demo or args.stock_advice_demo or args.private_image_demo or args.offer_alert_demo or args.comparison_demo or args.bilingual_demo or args.import_demo or args.readiness_demo or args.location_review_demo or args.store_search_demo or args.staff_policy_demo or (profile == "development" and not args.no_market)
 if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
     parser.error("invalid local profile name")
 state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
@@ -892,7 +1033,7 @@ with (base_state / "lifecycle.lock").open("a") as lock:
     elif args.action == "reset":
         owned_units = []
         runtime_dir = Path("/run/user") / str(os.getuid())
-        for name in ("android-bridge", *reversed(services)):
+        for name in ("browser", "android-bridge", *reversed(services)):
             service = unit(name)
             result = sp.run(["systemctl", "--user", "show", service, "-p", "LoadState",
                              "-p", "Transient", "-p", "FragmentPath"],
@@ -944,7 +1085,10 @@ with (base_state / "lifecycle.lock").open("a") as lock:
             from android import connect
             start_android_bridge()
             connect(root, selected_roles, apps, [60282, 60281])
+        open_apps(selected_roles)
     elif args.action == "stop":
+        if active("browser") and (not args.services or "all" in args.services or any(role in args.services for role in roles)):
+            run("systemctl", "--user", "stop", unit("browser"))
         if (not args.services or "all" in args.services) and active("android-bridge"):
             run("systemctl", "--user", "stop", unit("android-bridge"))
         for name in names:
@@ -1016,6 +1160,16 @@ with (base_state / "lifecycle.lock").open("a") as lock:
                     print(f"  hint: {schema_msg}")
             if name in roles and (state / (name + ".txt")).exists():
                 print(f"  login: {state / (name + '.txt')}")
+        if active("browser"):
+            try:
+                browser_result = json.loads((state / "browser-ready.json").read_text())
+            except (OSError, json.JSONDecodeError):
+                browser_result = {}
+            print("browser", "open" if browser_result.get("ready") else "starting")
+            for role, signed_in in browser_result.get("roles", {}).items():
+                print(f"  {role}: {'signed in' if signed_in else 'open; sign-in needs attention'}")
+        else:
+            print("browser stopped")
         run(*compose, "ps")
     else:
         for name in names:

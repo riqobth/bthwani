@@ -117,6 +117,12 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
       {row.paymentAllocation?<Space orientation="vertical" size="small">
        <span>حصة الرصيد الداخلي {formatMoney(row.paymentAllocation.walletMinor,row.currency)}</span>
        <span>حصة النقد {formatMoney(row.paymentAllocation.cashMinor,row.currency)}</span>
+       {row.refundAllocationPreview?<Space orientation="vertical" size={0}>
+        <Typography.Text strong>تقدير توزيع المرتجع للمراجعة</Typography.Text>
+        <span>الإجمالي {formatMoney(row.refundAllocationPreview.amountMinor,row.currency)}</span>
+        <span>من الرصيد {formatMoney(row.refundAllocationPreview.walletMinor,row.currency)}</span>
+        <span>من النقد {formatMoney(row.refundAllocationPreview.cashMinor,row.currency)}</span>
+       </Space>:null}
        {row.paymentAllocation.collectionEntryId!==null?<span>مرجع تحصيل النقد #{row.paymentAllocation.collectionEntryId}</span>:null}
       </Space>:null}
      </Space>},
@@ -137,7 +143,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
      }},
      {title:'الاسترداد',render:(_,row)=>row.paymentState==='settled'&&row.attestation?.state==='recorded'?
       row.paymentAllocation?
-       <Typography.Text type="secondary">يتطلب الاسترداد معالجة حصة النقد وتوثيقها قبل التنفيذ.</Typography.Text>:
+       <Typography.Text type="secondary">{row.refundAllocationPreview?'التوزيع للمراجعة فقط. يتطلب الاسترداد توثيق معالجة حصة النقد.':'تعذّر تحديد توزيع دقيق قابل للمراجعة آليًا. أحل الحالة إلى Finance.'}</Typography.Text>:
        <Button disabled={loading||attesting} onClick={()=>setRefundRow(row)}>مراجعة الاسترداد</Button>:null},
      {title:'مراجع القيود',render:(_,row)=>{
       const refs=[row.holdEntryId===null?null:`حجز #${row.holdEntryId}`,row.releaseEntryId===null?null:`فك حجز #${row.releaseEntryId}`,row.settlementEntryId===null?null:`تسوية #${row.settlementEntryId}`].filter(Boolean);

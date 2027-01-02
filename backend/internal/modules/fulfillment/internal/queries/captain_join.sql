@@ -1,12 +1,12 @@
 -- name: SubmitCaptainJoinRequest :one
-SELECT fulfillment.submit_captain_join_request(
+SELECT fulfillment.submit_captain_join_with_service(
     sqlc.arg(request_id)::uuid,
     sqlc.arg(full_name)::text,
     sqlc.arg(phone)::text,
     sqlc.arg(city)::text,
     sqlc.arg(vehicle_type)::text,
     sqlc.narg(experience_note)::text,
-    sqlc.arg(purpose_acknowledged)::boolean
+    sqlc.arg(purpose_acknowledged)::boolean, sqlc.arg(service)::text
 )::jsonb AS result;
 
 -- name: ListCaptainJoinRequests :one

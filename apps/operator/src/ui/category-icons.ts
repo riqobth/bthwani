@@ -31,5 +31,6 @@ export function suggestDiscoveryIcon(name:string,destination:DiscoveryDestinatio
  if(destination==='parcels')return 'parcel';
  if(destination==='rides')return 'ride';
  if(destination==='shopping')return 'shopping-bag';
+ if(destination==='reservations')return 'tag';
  return suggestions.find(([pattern])=>pattern.test(name))?.[1]??'grid';
 }

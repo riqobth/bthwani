@@ -86,7 +86,7 @@ export function identityOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const saved = parseCaptainAccount(r.data);
-        if (saved.personId !== personId || saved.active !== body.active)
+        if (saved.personId !== personId || saved.active !== body.active || (body.service !== undefined && saved.service !== body.service))
           throw new ServiceError(503);
         return saved;
       }),

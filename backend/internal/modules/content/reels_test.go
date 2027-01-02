@@ -37,8 +37,11 @@ func TestValidMP4(t *testing.T) {
 }
 
 func TestValidReelEnumsAndText(t *testing.T) {
-	if !validReelTargetType("store") || !validReelTargetType("product") || !validReelTargetType("offer") || validReelTargetType("user") {
+	if !validReelTargetType("store") || !validReelTargetType("product") || !validReelTargetType("offer") || !validReelTargetType("reservation_offer") || validReelTargetType("user") {
 		t.Fatalf("unexpected target type validation")
+	}
+	if validMerchantReelTargetType("reservation_offer") || !validMerchantReelTargetType("store") {
+		t.Fatalf("unexpected Merchant target type validation")
 	}
 	if !validReelReviewAction("publish") || !validReelReviewAction("take_down") || validReelReviewAction("delete") {
 		t.Fatalf("unexpected review action validation")

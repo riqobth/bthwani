@@ -43,8 +43,10 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
        (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT r.request_text FROM commerce.customer_on_way_requests r WHERE r.provider_subject=o.provider_subject AND r.order_id=o.id),'')::text AS on_the_way_request,
        coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
+       commerce.customer_delivery_reschedule_pending(o.provider_subject,o.id)::boolean AS delivery_reschedule_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN sqlc.narg(order_id)::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -463,3 +465,7 @@ SELECT commerce.bind_order_gift(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::
 
 -- name: GetOperatorOrderCancellationPolicy :one
 SELECT commerce.operator_order_cancellation_policy(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+
+-- name: BindOrderOnWayRequest :one
+SELECT commerce.bind_order_on_way_request(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(reviewed)::jsonb)::bigint AS result;

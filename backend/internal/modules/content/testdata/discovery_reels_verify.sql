@@ -21,6 +21,14 @@ DECLARE
     v_res jsonb;
     v_op_reel_id bigint;
     v_merch_reel_id bigint;
+    v_reservation_category_id bigint;
+    v_reservation_offer_id bigint;
+    v_reservation_offer_command uuid := '44444444-4444-4444-8444-444444444406';
+    v_reservation_reel_id bigint;
+    v_reservation_draft_reel_id bigint;
+    v_bulk_reel_index integer;
+    v_pause_command uuid := '44444444-4444-4444-8444-444444444409';
+    v_pause_result jsonb;
 BEGIN
     INSERT INTO identity.people(id) VALUES (v_op_person), (v_merch_person), (v_other_person)
     ON CONFLICT (id) DO NOTHING;
@@ -74,7 +82,7 @@ BEGIN
     END IF;
 
     -- Public list includes the published reel.
-    v_res := content.list_published_reels(20);
+    v_res := content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20);
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
         RAISE EXCEPTION 'expected public reels to include %', v_op_reel_id;
     END IF;
@@ -116,6 +124,14 @@ BEGIN
     END IF;
     v_merch_reel_id := (v_res->>'id')::bigint;
 
+    v_res := content.operator_list_service_reels(v_op_subject,'shopping',NULL,50,NULL);
+    IF NOT EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint=v_merch_reel_id) OR
+       EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE e->>'targetType'='reservation_offer') OR
+       content.operator_list_service_reels(v_merch_subject,'shopping',NULL,50,NULL)<>'403'::jsonb OR
+       content.operator_list_service_reels(v_op_subject,'unknown',NULL,50,NULL)<>'400'::jsonb THEN
+       RAISE EXCEPTION 'Service Reel scope or authorization failed';
+    END IF;
+
     v_res := content.operator_list_reels(v_op_subject, NULL, 1);
     IF jsonb_array_length(v_res) IS DISTINCT FROM 1 OR (v_res->0->>'id')::bigint IS DISTINCT FROM v_merch_reel_id THEN
         RAISE EXCEPTION 'expected latest reel on first page: %', v_res;
@@ -128,7 +144,7 @@ BEGIN
         RAISE EXCEPTION 'expected invalid cursor rejection';
     END IF;
 
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_merch_reel_id) THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_merch_reel_id) THEN
         RAISE EXCEPTION 'pending_review merchant reel must not be public';
     END IF;
 
@@ -151,11 +167,111 @@ BEGIN
     IF (v_res->>'status') IS DISTINCT FROM 'taken_down' THEN
         RAISE EXCEPTION 'expected taken_down status: %', v_res;
     END IF;
-    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(20)) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_op_reel_id) THEN
         RAISE EXCEPTION 'taken_down reel must not appear publicly';
     END IF;
     IF content.get_published_reel_media(v_op_reel_id, 'video', v_sha) IS NOT NULL THEN
         RAISE EXCEPTION 'taken_down reel media must not be publicly accessible';
+    END IF;
+
+    -- Reservation offers retain a distinct target identity and are gated by Reservations.
+    v_res := merchants.manage_discovery_category(v_op_subject, 0, gen_random_uuid(), NULL,
+        jsonb_build_object('nameAr', 'تصنيف حجز للريل', 'destination', 'reservations', 'icon', 'home', 'sortOrder', 91, 'active', true));
+    v_reservation_category_id := (v_res->>'id')::bigint;
+    v_res := merchants.assign_store_reservation_category(v_op_subject, v_store_id, 0, v_reservation_category_id);
+    IF (v_res->>'categoryId')::bigint IS DISTINCT FROM v_reservation_category_id THEN
+        RAISE EXCEPTION 'reservation category assignment failed: %', v_res;
+    END IF;
+    v_res := reservations.create_offer(v_merch_subject, v_store_id, v_reservation_offer_command,
+        jsonb_build_object('requestId', v_reservation_offer_command, 'title', 'إقامة للريل', 'description', 'عرض حجز تجريبي',
+          'terms', 'الشروط الحالية', 'categoryId', v_reservation_category_id, 'mode', 'date_range',
+          'appointmentDurationMinutes', NULL, 'priceUnit', 'day', 'unitPriceMinor', 1250, 'currency', 'YER',
+          'capacity', 2, 'state', 'published'));
+    v_reservation_offer_id := (v_res->>'id')::bigint;
+    IF v_reservation_offer_id IS NULL OR NOT reservations.public_banner_offer_eligible(v_store_id, v_reservation_offer_id) THEN
+        RAISE EXCEPTION 'reservation offer was not eligible: %', v_res;
+    END IF;
+    v_res := content.operator_create_reel(v_op_subject, '44444444-4444-4444-8444-444444444407',
+        v_store_id, 'reservation_offer', v_reservation_offer_id, 'ريل عرض الحجز', NULL, v_mp4, v_sha,
+        NULL, NULL, 'platform-rights-reservation', true, 20, NULL, NULL, true);
+    IF (v_res->>'status') IS DISTINCT FROM 'published' OR (v_res->>'destinationEligible')::boolean IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'reservation Reel did not publish with eligible pair: %', v_res;
+    END IF;
+    v_reservation_reel_id := (v_res->>'id')::bigint;
+    v_res := content.operator_list_service_reels(v_op_subject,'reservations',NULL,50,NULL);
+    IF NOT EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE (e->>'id')::bigint=v_reservation_reel_id) OR
+       EXISTS(SELECT FROM jsonb_array_elements(v_res) e WHERE e->>'targetType'<>'reservation_offer') THEN
+        RAISE EXCEPTION 'Reservation Reel scope failed: %',v_res;
+    END IF;
+    v_res := content.operator_create_reel(v_op_subject, '44444444-4444-4444-8444-444444444407',
+        v_store_id, 'reservation_offer', v_reservation_offer_id, 'ريل عرض الحجز', NULL, v_mp4, v_sha,
+        NULL, NULL, 'platform-rights-reservation', true, 20, NULL, NULL, true);
+    IF (v_res->>'id')::bigint IS DISTINCT FROM v_reservation_reel_id OR
+       (SELECT count(*) FROM content.discovery_reels WHERE request_id = '44444444-4444-4444-8444-444444444407') <> 1 THEN
+        RAISE EXCEPTION 'reservation Reel idempotent replay changed identity or duplicated content';
+    END IF;
+    v_res := content.operator_create_reel(v_op_subject, '44444444-4444-4444-8444-444444444409',
+        v_store_id, 'reservation_offer', v_reservation_offer_id, 'مسودة عرض الحجز', NULL, v_mp4, v_sha,
+        NULL, NULL, 'platform-rights-reservation', true, 21, NULL, NULL, false);
+    IF (v_res->>'status') IS DISTINCT FROM 'draft' THEN
+        RAISE EXCEPTION 'reservation Reel draft creation failed: %', v_res;
+    END IF;
+    v_reservation_draft_reel_id := (v_res->>'id')::bigint;
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e
+        WHERE (e->>'id')::bigint = v_reservation_reel_id AND e->>'targetType' = 'reservation_offer' AND
+              (e->>'storeId')::bigint = v_store_id AND (e->>'targetId')::bigint = v_reservation_offer_id) THEN
+        RAISE EXCEPTION 'public Reel omitted exact reservation pair';
+    END IF;
+    IF content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS DISTINCT FROM v_mp4 THEN
+        RAISE EXCEPTION 'eligible reservation Reel media unavailable';
+    END IF;
+    IF content.operator_create_reel(v_op_subject, '44444444-4444-4444-8444-444444444408',
+        v_other_store_id, 'reservation_offer', v_reservation_offer_id, 'ريل متجر آخر', NULL, v_mp4, v_sha,
+        NULL, NULL, 'platform-rights-reservation', true, 20, NULL, NULL, true) IS DISTINCT FROM '409'::jsonb THEN
+        RAISE EXCEPTION 'cross-Store reservation pair accepted';
+    END IF;
+    v_pause_result := reservations.update_offer(v_merch_subject, v_store_id, v_reservation_offer_id, v_pause_command,
+        jsonb_build_object('requestId', v_pause_command, 'expectedRevision', '1',
+          'title', 'إقامة للريل', 'description', 'عرض حجز تجريبي', 'terms', 'الشروط الحالية',
+          'categoryId', v_reservation_category_id, 'mode', 'date_range', 'appointmentDurationMinutes', NULL,
+          'priceUnit', 'day', 'unitPriceMinor', 1250, 'currency', 'YER', 'capacity', 2, 'state', 'paused'));
+    IF v_pause_result->>'state' IS DISTINCT FROM 'paused' THEN
+        RAISE EXCEPTION 'reservation offer pause failed: %', v_pause_result;
+    END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS NOT NULL THEN
+        RAISE EXCEPTION 'ineligible reservation Reel remained publicly available';
+    END IF;
+    IF content.operator_review_reel(v_op_subject, v_reservation_draft_reel_id, 1, 'publish', NULL, NULL, NULL, NULL) IS DISTINCT FROM '409'::jsonb THEN
+        RAISE EXCEPTION 'ineligible reservation Reel draft was published';
+    END IF;
+    v_pause_result := reservations.update_offer(v_merch_subject, v_store_id, v_reservation_offer_id, '44444444-4444-4444-8444-444444444410',
+        jsonb_build_object('requestId', '44444444-4444-4444-8444-444444444410', 'expectedRevision', '2',
+          'title', 'إقامة للريل', 'description', 'عرض حجز تجريبي', 'terms', 'الشروط الحالية',
+          'categoryId', v_reservation_category_id, 'mode', 'date_range', 'appointmentDurationMinutes', NULL,
+          'priceUnit', 'day', 'unitPriceMinor', 1250, 'currency', 'YER', 'capacity', 2, 'state', 'published'));
+    IF v_pause_result->>'state' IS DISTINCT FROM 'published' THEN
+        RAISE EXCEPTION 'reservation offer restoration failed: %', v_pause_result;
+    END IF;
+    FOR v_bulk_reel_index IN 1..21 LOOP
+        v_res := content.operator_create_reel(v_op_subject,
+            ('55555555-5555-4555-8555-' || lpad(v_bulk_reel_index::text, 12, '0'))::uuid,
+            v_store_id, 'store', v_store_id, 'ريل متجر إضافي ' || v_bulk_reel_index, NULL,
+            v_mp4, v_sha, NULL, NULL, 'platform-rights-bulk', true, 0, NULL, NULL, true);
+        IF v_res->>'status' IS DISTINCT FROM 'published' THEN
+            RAISE EXCEPTION 'bulk non-reservation Reel % failed: %', v_bulk_reel_index, v_res;
+        END IF;
+    END LOOP;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       NOT EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['reservation_offer'],1)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       EXISTS (SELECT 1 FROM jsonb_array_elements(content.list_published_reels(ARRAY['store','product','offer','reservation_offer'],20)) e WHERE (e->>'id')::bigint = v_reservation_reel_id) OR
+       content.get_published_reel_media(v_reservation_reel_id, 'video', v_sha) IS DISTINCT FROM v_mp4 THEN
+        RAISE EXCEPTION 'restored reservation Reel did not return to public feed and media';
+    END IF;
+    v_res := content.operator_review_reel(v_op_subject, v_reservation_draft_reel_id, 1, 'publish', NULL, NULL, NULL, NULL);
+    IF (v_res->>'status') IS DISTINCT FROM 'published' OR (v_res->>'destinationEligible')::boolean IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'eligible reservation Reel draft did not publish after restoration: %', v_res;
     END IF;
 
     RAISE NOTICE 'PASS discovery_reels_verify';

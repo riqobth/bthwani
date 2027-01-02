@@ -66,6 +66,94 @@ Reset the owned profile to recreate these initial attachments.
 An existing profile retains its edits and campaign dates. An explicit development
 profile reset recreates the example.
 
+Use `./dev live up all --profile development --checkout-choice-demo` to
+prepare the bakery Store's synthetic pickup agreement for wallet, cash and
+mixed payment. Cash is collected by the Store and the wallet share is
+released to the Merchant on completion. The Merchant can remit the recorded
+commission from the available balance. Existing active agreements are preserved
+on replay. A conflicting agreement requires review or an owned profile reset.
+
+## Discovery and reservation category data
+
+Seed a small, representative taxonomy for the daily market. Use clear Arabic
+names that describe the business or booking type. The approved local examples
+may use «التجريبية» in their names. Organize discovery examples into main
+categories and child categories only when the current domain contract supports
+that hierarchy.
+For example, «مقاضي وبقالة» contains «سوبرماركت»، «محلات الخضروات والفواكه»،
+«محلات اللحوم»، «محلات الدواجن»، «محلات الأسماك»، «محلات البهارات» and
+«مخابز». «مطاعم»، «مقاهي» and «أجهزة إلكترونية» are other main-category
+examples. A main category may have children when useful, such as restaurant
+types under «مطاعم».
+
+For reservations, an example is «الإقامة» with children «فنادق»، «شاليهات»،
+«شقق فندقية» and «منتجعات». Keep booking discovery separate from shopping
+discovery. These examples define the intended synthetic starting data. Operators
+manage active names, icons, order and visibility through the owning category
+operations.
+
+Associate each example Store with the most specific applicable discovery
+category. Browsing a parent should include eligible Stores in its children.
+For categories without children, show eligible Stores directly. A Store opens
+its own offers, with Product categories such as «فواكه» and «خضروات» available
+to organize or filter goods. Customers may also search directly for a product.
+For bookings, show eligible places and their bookable offers, with the dates
+and terms supplied by the reservation domain. Avoid requiring customers to
+visit every level to reach a Store, product or booking.
+
+The synthetic reservation setup seeds «الخدمات التجريبية للحجوزات» with
+child categories for stays and photography through the canonical Operator
+category operation. The public Customer category contract returns active
+reservation categories and their parent IDs. Parent selection includes
+eligible offers assigned directly to the parent or its active children.
+The public category list also retains active Store categories and distinct
+service destinations such as «وصل لي» and global-site shopping. Store-specific
+demo logo and cover media belong to the Store media workflow. Keep generated
+fixtures under `infra/dev/demo/media/` and initialize them through the existing
+Merchant upload and Operator publication operations.
+The local synthetic Operator account also receives the sourcing, hub-receipt
+and group-assignment capabilities, and the site-publisher role, needed to
+exercise assisted shopping. These grants belong only to the disposable local
+market and do not define production staff access.
+
+The daily market publishes synthetic assisted-shopping entries for SHEIN,
+AliExpress, Amazon and Noon through the site publisher operation. Use HTTPS
+product links on the listed domain or its `www` host. These entries provide
+local examples for link validation and quote review. They grant no supplier
+agreement or permission to make real purchases. Replay preserves Operator
+changes, including deactivation and domain edits.
+
+Keep Store discovery, reservation discovery and Product categories distinct.
+Assign shopping categories to Stores selling products and booking categories
+to Stores offering reservations through their owning operations. A booking-only
+Store must not be assigned an unrelated shopping category. A Store may
+participate in both journeys when applicable. A product category describes the
+goods themselves. Delivery eligibility and service areas remain separate
+operational settings.
+
+Use a product-only Store and a booking-only Store as the normal examples for
+activity-aware setup and navigation. Prepare a Store with both activities as a
+separate optional scenario when verifying combined use. Daily setup should not
+require both activities. Use lodging, photography and music examples to check
+that the shared workspace works across booking types. Exercise authorized staff
+access, new request visibility,
+confirmation and cancellation, retries, and access to history after intake
+stops. Check overlapping dates and capacity, including shared resources if
+multiple offers for one resource are supported. Preserve later Operator and
+Merchant edits on replay.
+
+Use fictional Store and offer names for individual examples. Do not create a
+new public category for each test, Store or offer. Keep specialized test
+categories in isolated test profiles when a test needs them. Category
+assignment screens should make the destination clear and avoid presenting
+unrelated Stores as candidates for reservation assignment.
+
+When changing these scenarios, update initialization and replay verification
+alongside the seed. Check the Customer discovery destinations and the Operator
+assignment views with representative Stores and offers. Preserve subsequent
+Operator edits and Merchant assignments on replay. Existing profiles retain
+their data until an explicit scoped preparation or reset is requested.
+
 ## Development alongside product changes
 
 When a feature needs data to exercise its behavior, the implementer owns the
@@ -125,6 +213,7 @@ The following explicit synthetic scenario files extend the daily market without 
 - `infra/dev/demo/external-delivery.sql` (`--external-delivery-demo`): seeds an external delivery fee quote for `مخبز التجربة` owned by `person_id=1` with zero external goods value stored.
 - `infra/dev/demo/support-temp-access.sql` (`--support-temp-access-demo`): seeds an active temporary read-only support access grant issued by `person_id=5` targeting `person_id=7101` (`account` scope, 7200s TTL).
 - `infra/dev/demo/support-conversations.sql` (`--support-conversations-demo`): creates one synthetic Customer order conversation through Support. Replay preserves subsequent replies and resolution. The browser verification opens this case from the all-cases list.
+- `infra/dev/demo/reservations.sql` and `reservations-content.sql` (included in the default `development` profile, or selected with `--reservations-demo` for another profile): prepare fictional booking Stores and published offers, two rights-recorded reservation banners and an eligible short reservation Reel through the existing Merchant, Operator, Reservations and Content operations. Replay preserves later category, Store, offer and banner edits. The default `./dev live up all` profile includes this content so the Customer reservations discovery route has usable local content. Use `--no-market` to suppress default synthetic market preparation. Media sources are the repository-owned files in `infra/dev/demo/media/`.
 
 With a fresh local profile prepared using `--support-conversations-demo`, set
 `BTHWANI_SUPPORT_WRITE_DEMO=1` when running
@@ -172,11 +261,10 @@ review the current identity and change permission, and the Customer can enter
 an optional note during checkout. Market replay preserves later permission
 changes. Use a scoped reset to restore the initial example.
 
-The synthetic market includes «ورشة التواصل التجريبية», a published
-contact-only profile with explicitly published fictional business numbers.
-Its marketplace consent and contact settings can be changed in Store settings.
-Market replay preserves those changes. New orders are blocked while contact-only
-mode is enabled, and existing order history remains available.
+The daily synthetic market excludes contact-only test Stores. The isolated
+[contact fixture](../infra/dev/testdata/contact-only-store.sql) exercises
+published fictional business numbers and contact-only behavior during market
+verification. Contact-only publication remains available to eligible Merchants.
 
 The synthetic bakery starts with a 25-minute preparation estimate. New orders
 capture the configured version, and market replay preserves subsequent edits.
@@ -395,6 +483,37 @@ uses the same developer profile and `BTHWANI_SYNTHETIC_STATE` and `STORE_ID`.
 It loses credential and webhook creation responses, revokes the identified
 resources, and verifies that a closed request cannot create a late resource.
 
+### System observability
+
+Run `./dev live up operator --profile development` and open **إدارة المنصة → مراقبة النظام**.
+The local synthetic Operator receives the separate read grant. Revoked grants
+are never restored by replay. Metrics and sampled traces remain in process
+memory and reset on API restart. The first complete time window needs its
+requested duration to accumulate.
+
+The local PostgreSQL container preloads `pg_stat_statements`. A separate
+read-only role can execute the redacted diagnostic function. The application
+runtime receives no collector privilege. Missing extension, credentials or
+collection failures leave product operations available and mark the statistics
+unavailable or partial. Production installation, access and export require
+separate qualification and approval.
+
 ### Case-bound Store support access
 
 Use `./dev live up all --store-support-access-demo` to prepare a completed synthetic order and a Customer warranty case with captured published Store terms. The Operator opens the case in Support and requests access. The Merchant owner selects the request from Orders, reviews the scope and grants read-only access for a bounded period. The Operator explicitly reads the authorized item projection, and the Merchant can inspect the read history. Revoke from the Merchant workspace and verify the next read is denied. Replaying the scenario preserves the case and owner decisions. Reset the local synthetic profile to repeat from a clean state.
+
+### Captain services and separate Merchant accounts
+
+Run `./dev live up captain operator --captain-service-demo --fare-demo` to
+prepare synthetic delivery and passenger Captains. The protected local state
+directory contains `captain.txt` and `captain-passenger.txt` for sign-in.
+The delivery Captain has a verified motorcycle. The passenger Captain has
+a synthetic car. They share the Captain role, and their approved service
+controls which work they can receive. The fare scenario provides a passenger
+ride for testing when the passenger Captain becomes available.
+
+The same flag provisions a separate Merchant identity in `merchant-other.txt`.
+Use `./dev live up merchant --captain-service-demo` to prepare the regular
+Merchant login as well. The second Merchant initially has no Store access.
+Grant activity-specific access through the normal product workflows. Local
+account provisioning never grants access to production.

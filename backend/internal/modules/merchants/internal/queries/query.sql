@@ -36,7 +36,7 @@ SELECT merchants.review_submission_with_location(sqlc.arg(operator_subject)::uui
  sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
 
 -- name: ListDiscoverableStores :many
-SELECT p.id, p.name, p.city, p.address, p.activity, p.accepting_orders, p.pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
+SELECT p.id, p.name, p.city, p.address, p.activity, coalesce(p.accepting_orders,false)::boolean AS accepting_orders, coalesce(p.pause_reason,'')::text AS pause_reason, p.pickup_enabled, p.delivery_enabled, p.schedule_enabled, p.open_now, p.time_zone, p.weekly_hours, p.service_areas::text AS service_areas, p.store_delivery_enabled, p.platform_delivery_enabled,
 discovery.store_rating(p.id)::text AS rating_json,p.category_id,dates.published_at,location.latitude,location.longitude
 FROM merchants.discoverable_stores p JOIN merchants.public_store_publication_dates dates ON dates.id=p.id
 LEFT JOIN merchants.public_store_discovery_locations location ON location.id=p.id ORDER BY p.id;
@@ -142,6 +142,11 @@ SELECT merchants.assign_store_category(sqlc.arg(subject)::uuid,sqlc.arg(target):
  sqlc.arg(category_id)::bigint)::jsonb AS result;
 -- name: OrderDiscoveryCategories :one
 SELECT merchants.order_discovery_categories(sqlc.arg(subject)::uuid,sqlc.arg(ordered)::jsonb)::jsonb AS result;
+-- name: StoreReservationCategoryAssignments :one
+SELECT merchants.store_reservation_category_assignments(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
+-- name: AssignStoreReservationCategory :one
+SELECT merchants.assign_store_reservation_category(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint,sqlc.narg(category_id)::bigint)::jsonb AS result;
 
 -- name: ReadStoreMedia :one
 SELECT merchants.read_store_media(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(operator_mode)::boolean)::jsonb AS result;
@@ -249,21 +254,6 @@ SELECT merchants.store_ownership_receipt_read(sqlc.arg(subject)::uuid,sqlc.arg(t
 SELECT merchants.transfer_store_ownership(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,
  sqlc.arg(expected)::bigint,sqlc.arg(from_merchant)::bigint,sqlc.arg(to_merchant)::bigint,
  sqlc.arg(evidence)::text::jsonb,sqlc.arg(reason)::text)::jsonb AS result;
-
--- name: ProposeStoreTransfer :one
-SELECT merchants.propose_store_transfer(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
- sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,sqlc.arg(from_merchant)::bigint,
- sqlc.arg(to_merchant)::bigint,sqlc.arg(from_ref)::uuid,sqlc.arg(to_ref)::uuid,
- sqlc.arg(obligations_ref)::uuid,sqlc.arg(reason)::text,sqlc.arg(snapshot)::text)::jsonb AS result;
-
--- name: OperatorTransferProposal :one
-SELECT merchants.operator_transfer_proposal(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid)::jsonb AS result;
-
--- name: MerchantTransferProposal :one
-SELECT merchants.merchant_transfer_proposal(sqlc.arg(subject)::uuid)::jsonb AS result;
-
--- name: ConsentStoreTransfer :one
-SELECT merchants.consent_store_transfer(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid)::jsonb AS result;
 
 -- name: TransferObligationsPreview :one
 SELECT merchants.transfer_obligations_preview(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

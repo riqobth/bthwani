@@ -2,7 +2,7 @@ import type { ClientContext } from "../../client-context";
 import type {Checkout,Order,ReviewedCheckout} from './contracts';
 import type {Session} from '../identity/contracts';
 import type { components } from "../../generated/api.generated.ts";
-import { ServiceError } from "../../service-error";
+import { ServiceError,InsufficientWalletBalanceError } from "../../service-error";
 import {
 customerOrder,
 parseReviewedCheckout,
@@ -10,6 +10,7 @@ reviewedOrder,
 } from "./commerce-validation";
 import { isNonNilUuid,record,storeId,validCurrencyCode } from "../../validation/primitives";
 import { parseCheckoutPaymentReadiness } from "../finance/payment-readiness-validation";
+import {matchesOrderHold} from './order-hold-receipt';
 
 type OrderPaymentAttempt = components["schemas"]["OrderPaymentAttempt"];
 function validOrderPaymentRevision(value: unknown): value is string {
@@ -45,7 +46,9 @@ export function checkoutOperations(context: ClientContext) {
       bounded(async signal => {
         if (!storeId(id) || !validCurrencyCode(currency)) throw new ServiceError(400);
         const r = await api.GET("/public/stores/{id}/checkout-payment-readiness", {
-          signal, cache: "no-store", params: { path: { id }, query: { currency } },
+          // React Native's fetch adds a cache-busting query parameter for
+          // no-store. This endpoint accepts only currency and returns no-store.
+          signal, params: { path: { id }, query: { currency } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseCheckoutPaymentReadiness(r.data, id, currency);
@@ -260,7 +263,7 @@ export function checkoutOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return reviewedOrder(r.data, reviewed);
       }),
-    checkoutReceipt: (s: Session, body: Checkout) =>
+    checkoutReceipt: (s: Session, body: Checkout, timeoutMs?: number) =>
       bounded(async (signal) => {
         if (
           !contexts.has(s) ||
@@ -286,7 +289,7 @@ export function checkoutOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return reviewedOrder(receipt.order, reviewed);
-      }),
+      }, timeoutMs),
     customerOrderPaymentAttempt: (s: Session, id: number, requestId: string) =>
       bounded(async (signal) => {
         if (!contexts.has(s) || !storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);
@@ -311,16 +314,10 @@ export function checkoutOperations(context: ClientContext) {
           params: { path: { id: order.id } },
           body: { requestId, terms: { revision: order.revision, totalMinor: order.totalMinor, currency: order.currency } },
         });
+        if (r.response.status===409&&r.error?.code==='insufficient_wallet_balance')throw new InsufficientWalletBalanceError();
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const entry = r.data;
-        if (
-          !entry ||
-          !storeId(entry.entryId) ||
-          entry.referenceType !== "order_hold" ||
-          entry.referenceId !== order.id ||
-          entry.amountMinor !== order.totalMinor ||
-          entry.currency !== order.currency
-        )
+        if (!matchesOrderHold(order,entry))
           throw new ServiceError(503);
       }),
     cancel: (s: Session, order: Order) =>

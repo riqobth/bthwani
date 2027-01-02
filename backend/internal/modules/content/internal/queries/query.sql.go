@@ -56,11 +56,11 @@ func (q *Queries) ListCategoryIcons(ctx context.Context, subject pgtype.UUID) ([
 }
 
 const listPublishedBanners = `-- name: ListPublishedBanners :one
-SELECT content.list_published_banners()::jsonb AS banners
+SELECT content.list_published_banners($1::text)::jsonb AS banners
 `
 
-func (q *Queries) ListPublishedBanners(ctx context.Context) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listPublishedBanners)
+func (q *Queries) ListPublishedBanners(ctx context.Context, placement string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listPublishedBanners, placement)
 	var banners []byte
 	err := row.Scan(&banners)
 	return banners, err
@@ -121,21 +121,27 @@ func (q *Queries) OperatorCategoryIcon(ctx context.Context, arg OperatorCategory
 
 const operatorCreateBanner = `-- name: OperatorCreateBanner :one
 SELECT content.operator_create_banner(
-    $1::text,
-    $2::text,
+    $1::uuid,
+    $2::uuid,
     $3::text,
     $4::text,
     $5::text,
     $6::text,
-    $7::integer
+    $7::jsonb,
+    $8::text,
+    $9::text,
+    $10::integer
 )::jsonb AS banner
 `
 
 type OperatorCreateBannerParams struct {
+	Subject     pgtype.UUID
+	RequestID   pgtype.UUID
+	Placement   string
 	Title       string
 	Subtitle    string
 	CtaLabel    string
-	TargetRoute string
+	Destination []byte
 	Tone        string
 	Status      string
 	SortOrder   int32
@@ -143,10 +149,13 @@ type OperatorCreateBannerParams struct {
 
 func (q *Queries) OperatorCreateBanner(ctx context.Context, arg OperatorCreateBannerParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorCreateBanner,
+		arg.Subject,
+		arg.RequestID,
+		arg.Placement,
 		arg.Title,
 		arg.Subtitle,
 		arg.CtaLabel,
-		arg.TargetRoute,
+		arg.Destination,
 		arg.Tone,
 		arg.Status,
 		arg.SortOrder,
@@ -175,19 +184,21 @@ SELECT content.operator_update_banner(
     $4::text,
     $5::text,
     $6::text,
-    $7::text,
+    $7::jsonb,
     $8::text,
-    $9::integer
+    $9::text,
+    $10::integer
 )::jsonb AS banner
 `
 
 type OperatorUpdateBannerParams struct {
 	TargetID         int64
 	ExpectedRevision int64
+	Placement        string
 	Title            string
 	Subtitle         string
 	CtaLabel         string
-	TargetRoute      string
+	Destination      []byte
 	Tone             string
 	Status           string
 	SortOrder        int32
@@ -197,10 +208,11 @@ func (q *Queries) OperatorUpdateBanner(ctx context.Context, arg OperatorUpdateBa
 	row := q.db.QueryRow(ctx, operatorUpdateBanner,
 		arg.TargetID,
 		arg.ExpectedRevision,
+		arg.Placement,
 		arg.Title,
 		arg.Subtitle,
 		arg.CtaLabel,
-		arg.TargetRoute,
+		arg.Destination,
 		arg.Tone,
 		arg.Status,
 		arg.SortOrder,
@@ -211,27 +223,33 @@ func (q *Queries) OperatorUpdateBanner(ctx context.Context, arg OperatorUpdateBa
 }
 
 const publicBannerImage = `-- name: PublicBannerImage :one
-SELECT content.public_banner_image($1::bigint,$2::text)::bytea AS image
+SELECT content.public_banner_image($1::bigint,$2::text,$3::text)::bytea AS image
 `
 
 type PublicBannerImageParams struct {
-	Target  int64
-	Version string
+	Target    int64
+	Version   string
+	Placement string
 }
 
 func (q *Queries) PublicBannerImage(ctx context.Context, arg PublicBannerImageParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicBannerImage, arg.Target, arg.Version)
+	row := q.db.QueryRow(ctx, publicBannerImage, arg.Target, arg.Version, arg.Placement)
 	var image []byte
 	err := row.Scan(&image)
 	return image, err
 }
 
 const publicBannerPage = `-- name: PublicBannerPage :one
-SELECT content.public_banner_page($1::bigint)::jsonb AS banners
+SELECT content.public_banner_page($1::bigint,$2::text)::jsonb AS banners
 `
 
-func (q *Queries) PublicBannerPage(ctx context.Context, beforeID int64) ([]byte, error) {
-	row := q.db.QueryRow(ctx, publicBannerPage, beforeID)
+type PublicBannerPageParams struct {
+	BeforeID  int64
+	Placement string
+}
+
+func (q *Queries) PublicBannerPage(ctx context.Context, arg PublicBannerPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBannerPage, arg.BeforeID, arg.Placement)
 	var banners []byte
 	err := row.Scan(&banners)
 	return banners, err

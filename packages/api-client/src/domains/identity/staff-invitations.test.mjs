@@ -8,6 +8,7 @@ registerHooks({resolve(specifier,context,next){
  }
 }});
 const {staffInvitationOperations}=await import('./staff-invitations.ts');
+const {createClientContext}=await import('../../client-context.ts');
 const id='11111111-1111-4111-8111-111111111111', token='A'.repeat(43);
 const date='2027-01-01T00:00:00Z';
 const invitation={id,storeId:1,personId:null,role:'manager',status:'pending',revision:1,
@@ -38,4 +39,42 @@ test('issue, preview and claim keep the secret in request bodies',async()=>{
  assert.ok(calls.every(c=>!c.path.includes(token)));
  await assert.rejects(()=>ops.previewStoreInvitation(session,'invalid'));
  assert.equal(calls.length,3);
+});
+test('native storeWorkspaces strips cache mode to avoid React Native query timestamp',async()=>{
+ const originalRequest=globalThis.Request;
+ const originalFetch=globalThis.fetch;
+ const scope='c'.repeat(64);
+ let requested;
+ let cacheControl;
+ globalThis.Request=class extends originalRequest{
+  constructor(input,options){
+   if(typeof input==='string'&&['no-store','no-cache'].includes(options?.cache)){
+    const url=new URL(input);
+    url.searchParams.set('_','123');
+    input=url.toString();
+   }
+   super(input,options);
+  }
+ };
+ globalThis.fetch=async request=>{
+  requested=new URL(request.url);
+  cacheControl=request.headers.get('Cache-Control');
+  if(requested.search)return new Response(JSON.stringify({code:'invalid_input'}),{status:400});
+  return new Response(JSON.stringify([{storeId:1,name:'Demo Store',access:'owner'}]),{
+   headers:{'Content-Type':'application/json','X-Merchant-Context':scope},
+  });
+ };
+ try{
+  const context=createClientContext('http://127.0.0.1:60282','http://127.0.0.1:60281','native');
+  const session={mode:'native',token:'t'.repeat(32)};
+  const rows=await staffInvitationOperations(context).storeWorkspaces(session);
+  assert.deepEqual(rows,[{storeId:1,name:'Demo Store',access:'owner'}]);
+  assert.equal(requested.pathname,'/me/store-workspaces');
+  assert.equal(requested.search,'');
+  assert.equal(cacheControl,'no-store');
+  assert.equal(context.contexts.get(session),scope);
+ }finally{
+  globalThis.Request=originalRequest;
+  globalThis.fetch=originalFetch;
+ }
 });

@@ -50,7 +50,7 @@ export function App() {
   const [search,setSearch]=useState("");
   const searchInput=useRef<ComponentRef<typeof AutoComplete>>(null);
   const shortcut=typeof navigator!=='undefined'&&/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
-  const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,session,authState,submissions,openSupportCount,openSupportMore,supportCountReady,loadingQueue,queueReadState,bannerError,loggingOut,developerLoginPending,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   const searching=search.trim().length>=2;
   useEffect(()=>{
    if(authState!=='ready')return;
@@ -85,7 +85,7 @@ export function App() {
    });
    return ()=>{live=false};
   },[authState,client,session,searching,searchRevision,onUnauthorized]);
-  if (authState === 'checking') {
+  if (authState === 'checking'||developerLoginPending) {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <Spin size="large" />

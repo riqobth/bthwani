@@ -126,7 +126,12 @@ func ParseStrictInt32(v any, minVal, maxVal int32) (int32, bool) {
 	return int32(parsed), true
 }
 
+// ValidCurrencyCodeSyntax accepts ISO 4217 3-letter uppercase codes and
+// the isolated Yemen regional currencies YER-SANAA and YER-ADEN.
 func ValidCurrencyCodeSyntax(s string) bool {
+	if s == "YER-SANAA" || s == "YER-ADEN" {
+		return true
+	}
 	if len(s) != 3 {
 		return false
 	}
@@ -197,14 +202,29 @@ func ParseRevisionAction[T interface {
 }
 
 func DecodeSetCaptainStateInput(body io.Reader) (SetCaptainStateInput, bool) {
-	var out SetCaptainStateInput
-	fields, ok := DecodeObjectFields(body, 1024, "active")
+	fields, ok := DecodeObjectFieldsWithOptional(body, 1024, []string{"active"}, []string{"service", "rejectRequest"})
 	if !ok {
-		return out, false
+		return SetCaptainStateInput{}, false
 	}
-	active, okA := fields["active"].(bool)
-	if !okA {
-		return out, false
+	active, ok := fields["active"].(bool)
+	if !ok {
+		return SetCaptainStateInput{}, false
 	}
-	return SetCaptainStateInput{Active: active}, true
+	out := SetCaptainStateInput{Active: active}
+	if raw, exists := fields["service"]; exists {
+		value, ok := raw.(string)
+		service := SetCaptainStateInputService(value)
+		if !ok || !service.Valid() {
+			return SetCaptainStateInput{}, false
+		}
+		out.Service = &service
+	}
+	if raw, exists := fields["rejectRequest"]; exists {
+		v, ok := raw.(bool)
+		if !ok {
+			return SetCaptainStateInput{}, false
+		}
+		out.RejectRequest = &v
+	}
+	return out, true
 }

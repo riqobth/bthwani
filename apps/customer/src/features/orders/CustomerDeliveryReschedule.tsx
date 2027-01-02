@@ -65,8 +65,8 @@ function formatWindow(start:string,end:string){
 
 type Proposal=NonNullable<Awaited<ReturnType<ProductClient['readOrderDeliveryReschedule']>>>;
 
-export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,onRefresh}:{
- client:ProductClient;session:Session;order:Order;busy:boolean;onChanged?:()=>void;onRefresh?:()=>void;
+export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,onRefresh,onDecision}:{
+ client:ProductClient;session:Session;order:Order;busy:boolean;onChanged?:()=>void;onRefresh?:()=>void;onDecision?:(orderId:number,accepted:boolean)=>void;
 }){
  const [opened,setOpened]=useState(false);
  const [proposal,setProposal]=useState<Proposal|null>(null);
@@ -92,7 +92,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    if(command&&value?.proposalId===command.proposalId&&
       value.state===(command.accept?'accepted':'rejected')){
     if(saved.clear(command.requestId)){
-     setPending(null);if(command.accept)onChanged?.();
+     setPending(null);onDecision?.(order.id,command.accept);onChanged?.();
     }else{
      setPending(command);setNotice('تأكد القرار، وتعذّر إغلاق سجل المحاولة. أعد التحقق.');
     }
@@ -100,7 +100,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    setProposal(value);setStorageFailed(false);
   }catch{if(active.current&&run===generation.current){setNotice('تعذّر قراءة اقتراح الموعد البديل. أعد التحقق قبل المتابعة.');setStorageFailed(true)}}
   finally{if(active.current&&run===generation.current)setLoading(false)}
- },[client,session,scope,order.id,onChanged]);
+ },[client,session,scope,order.id,onChanged,onDecision]);
 
  useEffect(()=>{
   active.current=true;
@@ -141,7 +141,7 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
    }
    setPending(null);
    setNotice(command.accept?'تم قبول الموعد البديل.':'تم رفض الموعد البديل مع الاحتفاظ بالموعد والالتزامات السابقة.');
-   if(command.accept)onChanged?.();
+   onDecision?.(order.id,command.accept);onChanged?.();
   }catch(error){
    if(isDefiniteWriteRejection(error)){
     const cleared=saved.clear(command.requestId);
@@ -154,7 +154,15 @@ export function CustomerDeliveryReschedule({client,session,order,busy,onChanged,
  }
 
  if(order.handoverMethod!=='delivery')return null;
- if(!opened)return <Button variant="ghost" disabled={busy} onPress={()=>{setOpened(true);void load()}}>مراجعة إعادة جدولة التوصيل</Button>;
+ if(!opened){
+  const open=()=>{setOpened(true);void load()};
+  if(order.deliveryReschedulePending)return <Stack gap="xs">
+   <Banner tone="warning" role="status">اقترح المتجر موعد توصيل بديلًا يحتاج إلى موافقتك.</Banner>
+   <Button disabled={busy} onPress={open}>مراجعة موعد التوصيل المقترح</Button>
+  </Stack>;
+  if(!['pending','accepted','ready'].includes(order.status))return null;
+  return <Button variant="ghost" disabled={busy} onPress={open}>مراجعة إعادة جدولة التوصيل</Button>;
+ }
 
  const blockedByCoord=proposal?.requiresDeliveryCoordination&&!proposal.deliveryCoordinated;
  const needsFee=!!proposal&&proposal.feeDeltaMinor!==0;

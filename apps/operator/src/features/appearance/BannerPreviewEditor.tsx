@@ -31,7 +31,7 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
  },[client,session,reload,onChange,handleScopedError]);
  function choose(id:number){
   setSelected(id);const row=rows.find(r=>r.id===id);
-  const value=row?{id:row.id,title:row.title,subtitle:row.subtitle,ctaLabel:row.ctaLabel,tone:row.tone,targetRoute:row.targetRoute}:undefined;
+  const value=row?{id:row.id,title:row.title,subtitle:row.subtitle,ctaLabel:row.ctaLabel,tone:row.tone,placement:row.placement,destination:row.destination}:undefined;
   setDraft(value);onChange(value);setMessage('');
  }
  function edit(value:PreviewBanner){setDraft(value);onChange(value)}
@@ -40,7 +40,7 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
   if(!row||!draft?.title.trim()||busy)return;
   setBusy(true);setMessage('');
   try{
-   const next=await client.updateOperatorBanner(session,row.id,{revision:row.revision,title:draft.title,subtitle:draft.subtitle,ctaLabel:draft.ctaLabel,tone:draft.tone,targetRoute:draft.targetRoute,status:'published',sortOrder:row.sortOrder});
+   const next=await client.updateOperatorBanner(session,row.id,{revision:row.revision,title:draft.title,subtitle:draft.subtitle,ctaLabel:draft.ctaLabel,tone:draft.tone,placement:draft.placement,destination:draft.destination,status:'published',sortOrder:row.sortOrder});
    setRows(current=>current.map(r=>r.id===next.id?next:r));setMessage('نُشرت اللافتة.');
   }catch(e){
    if(e instanceof ServiceError&&(e.status===401||e.status===403)){
@@ -54,7 +54,7 @@ export function BannerPreviewEditor({client,session,onChange,onUnauthorized,onFo
   <Typography.Text type="secondary">اختر لافتة موجودة لمعاينتها على الشاشة الرئيسية. إنشاء اللافتات وإدارتها متاح من لافتات الواجهة.</Typography.Text>
   {message?<Alert type="info" title={message}/>:null}
   <Select aria-label="اللافتة" allowClear value={selected} placeholder="اختر لافتة" style={{width:'100%'}}
-   options={rows.filter(r=>r.status!=='archived').map(r=>({value:r.id,label:r.title}))}
+   options={rows.filter(r=>r.placement==='discovery'&&r.status!=='archived').map(r=>({value:r.id,label:r.title}))}
    onChange={v=>{if(v===undefined){setSelected(undefined);setDraft(undefined);onChange(undefined)}else choose(v)}}/>
   {draft?<>
    <Input aria-label="عنوان اللافتة" maxLength={120} value={draft.title} onChange={e=>edit({...draft,title:e.target.value})}/>

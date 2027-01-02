@@ -12,6 +12,7 @@ export const navigationGroups=[
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
   ['logistics','وصل لي','catalog'],['mobility','نقل الركاب','captains'],
   ['global-shopping','الشراء من المواقع العالمية','catalog'],
+  ['classifieds','السوق المفتوح','stores'],
  ]},
  {key:'finance',label:'المالية',items:[
   ['wallets','مطابقة شحن المحافظ','wallets'],['payouts','سحب المستحقات','wallets'],['wallet-changes','مراجعة تغيير المحافظ','wallets'],['merchant-wallet-changes','مراجعة تغيير محافظ التجار','wallets'],['captain-wallet-changes','مراجعة تغيير محافظ الكباتن','wallets'],['ledger','دفتر الأستاذ','ledger'],
@@ -21,9 +22,13 @@ export const navigationGroups=[
  ]},
  {key:'support',label:'خدمة العملاء',items:[['support','دعم الطلبات','support']]},
  {key:'reports',label:'التقارير',items:[['analytics','التحليلات','analytics']]},
+ {key:'company',label:'إدارة الشركة',items:[
+  ['company-employees','الموظفون','captains'],
+  ['company-accounting','المالية الداخلية','ledger'],
+ ]},
  {key:'platform',label:'إدارة المنصة',items:[
   ['discovery-categories','تصنيفات الصفحة الرئيسية','overview'],['geography','المدن ومناطق الخدمة','geography'],['policies','مركز السياسات','security'],['appearance','محرر المظهر','stores'],['developer','إدارة المطورين','security'],
-  ['feature-feasibility','دراسات الجدوى','analytics'],
+  ['system-observability','مراقبة النظام','analytics'],['feature-feasibility','دراسات الجدوى','analytics'],
  ]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 

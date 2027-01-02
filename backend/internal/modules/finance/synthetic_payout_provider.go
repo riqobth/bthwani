@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -38,7 +39,7 @@ func (a Finance) payoutProviderRequest(r *http.Request, method string, intent pa
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	response, err := a.providerClient.Do(req)
+	response, err := observability.DoDependency(a.providerClient, req, observability.PaymentProvider)
 	if err != nil {
 		return "", 503
 	}

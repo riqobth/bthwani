@@ -16,12 +16,12 @@ const {parseAppearancePreview,previewHostOrigin,subscribeAppearancePreview,previ
 
 test('appearance previews accept only valid colors, store values and routes',()=>{
  const preview={accent:'#176344',store:{template:'classic',accent:'#2455E6'},
-  banner:{id:1,title:'عنوان',subtitle:'وصف',ctaLabel:'فتح',tone:'accent',targetRoute:'store:1'}};
+  banner:{id:1,title:'عنوان',subtitle:'وصف',ctaLabel:'فتح',tone:'accent',placement:'discovery',destination:{kind:'store',storeId:1}}};
  assert.deepEqual(parseAppearancePreview(preview),preview);
  for(const invalid of [
   {...preview,accent:'red'},
   {...preview,store:{...preview.store,css:'body {}'}},
-  {...preview,banner:{...preview.banner,targetRoute:'https://example.com'}},
+  {...preview,banner:{...preview.banner,destination:{kind:'store',storeId:1,href:'https://example.com'}}},
   {...preview,banner:{...preview.banner,id:0}},
  ])assert.equal(parseAppearancePreview(invalid),null);
 });

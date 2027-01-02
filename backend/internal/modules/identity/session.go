@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -70,7 +71,7 @@ func (a Identity) requireSubject(w http.ResponseWriter, r *http.Request, verifie
 	} else {
 		req.AddCookie(cookies[0])
 	}
-	res, err := a.client.Do(req)
+	res, err := observability.DoDependency(a.client, req, observability.IdentityProvider)
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return uuid.Nil, false

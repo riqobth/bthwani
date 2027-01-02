@@ -1,13 +1,17 @@
+import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {AppState} from 'react-native';
+import {AppState,Pressable} from 'react-native';
 import {Image} from 'expo-image';
 import {useEvent} from 'expo';
 import {useVideoPlayer,VideoView} from 'expo-video';
+import {radii} from '@bthwani/design-system';
 import {Body,Button,Stack} from '../../components/primitives';
+import {useDesignTheme} from '../../theme/provider';
 import {pickConversationVisual,type ConversationVisual} from '../media/visual-file';
 import {visualSource} from '../media/visual-source';
 
-export function VisualPicker({disabled,onReady,onBusy}:{disabled:boolean;onReady:(visual:ConversationVisual)=>void;onBusy:(busy:boolean)=>void}){
+export function VisualPicker({disabled,onReady,onBusy,compact=false}:{disabled:boolean;onReady:(visual:ConversationVisual)=>void;onBusy:(busy:boolean)=>void;compact?:boolean}){
+ const theme=useDesignTheme();
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState(false);
  async function select(){
@@ -18,10 +22,15 @@ export function VisualPicker({disabled,onReady,onBusy}:{disabled:boolean;onReady
   finally{setBusy(false);onBusy(false);}
  }
  return <Stack gap="xs">
-  <Button variant="secondary" disabled={disabled||busy} onPress={()=>void select()}>
+  {compact?<Pressable accessibilityRole="button" accessibilityLabel="اختيار صورة أو فيديو"
+   disabled={disabled||busy} onPress={()=>void select()}
+   style={{width:40,height:40,alignItems:'center',justifyContent:'center',borderRadius:radii.pill,
+    backgroundColor:theme.tint,borderWidth:1,borderColor:theme.border,opacity:disabled||busy?0.5:1}}>
+   <Feather name="image" size={18} color={theme.accent} accessible={false}/>
+  </Pressable>:<Button variant="secondary" disabled={disabled||busy} onPress={()=>void select()}>
    {busy?'جارٍ اختيار الوسائط…':'اختيار صورة أو فيديو'}
-  </Button>
-  {error?<Body role="alert">تعذّر اختيار الملف. اختر صورة JPEG أو PNG أو فيديو MP4 بحجم لا يتجاوز 1 ميغابايت.</Body>:null}
+  </Button>}
+  {error?<Body size="caption" role="alert" color="warning">تعذّر اختيار الملف. اختر صورة JPEG أو PNG أو فيديو MP4 بحجم لا يتجاوز 5 ميغابايت.</Body>:null}
  </Stack>;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { Banner, Body, Button, Card } from '@bthwani/ui/components';
+import { Banner, Body, Button, Card, Row } from '@bthwani/ui/components';
 import { TaskMap, type MapCoordinate } from './TaskMap';
 import {localSimulation,syntheticLocation} from '@bthwani/ui/local-simulation';
 
@@ -43,14 +43,16 @@ export function TaskLocation() {
     }
   }
 
-  return <Card gap="sm">
-    <Body color="muted">{localSimulation?'يعرض هذا الخيار موقعًا تجريبيًا.':'اعرض موقعك الحالي عند الطلب. تستخدم الخريطة خدمة Google أو Apple حسب الجهاز. لا يرسل التطبيق موقعك إلى خادم بثواني من هذه الشاشة.'}</Body>
-    <Button disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ تحديد الموقع' :
-     localSimulation?'عرض موقع تجريبي':coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
+  return <Card gap="xs" padding="sm">
+    <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+      <Body size="caption" color="muted">{localSimulation?'معاينة الموقع التجريبي على الخريطة.':'اعرض موقعك الحالي على الخريطة عند الطلب.'}</Body>
+      <Button compact disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ التحديد…' :
+       localSimulation?'عرض موقع تجريبي':coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
+    </Row>
     {message ? <Banner tone="warning" role="status">{message}</Banner> : null}
     {coordinate ? <>
       <TaskMap coordinate={coordinate} />
-      <Button variant="ghost" onPress={() => setCoordinate(undefined)}>إخفاء الموقع</Button>
+      <Button compact variant="ghost" onPress={() => setCoordinate(undefined)}>إخفاء الموقع</Button>
     </> : null}
   </Card>;
 }

@@ -4,6 +4,7 @@ import {
   type StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
+import { operatorDevelopmentCredentials } from "@bthwani/ui/shared/dev-session-config";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 type AuthState =
   "checking" | "unauthenticated" | "forbidden" | "ready" | "error";
@@ -23,6 +24,11 @@ export function useOperatorSession() {
   const [queueReadState,setQueueReadState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [developerLoginPending,setDeveloperLoginPending]=useState(false);
+  const developerLoginAttempted=useRef(false);
+  const developerCredentials=useMemo(()=>operatorDevelopmentCredentials(import.meta.env.DEV,window.location.origin,
+    import.meta.env.VITE_BTHWANI_DEV_LOGIN_ROLE,import.meta.env.VITE_BTHWANI_DEV_LOGIN_EMAIL,
+    import.meta.env.VITE_BTHWANI_DEV_LOGIN_PASSWORD),[]);
   // Only the current read may publish account state. Logout and access
   // invalidation retire all outstanding authorized responses immediately.
   const readGeneration = useRef(0);
@@ -98,8 +104,23 @@ export function useOperatorSession() {
     void loadQueue();
   }, [loadQueue]);
 
+  useEffect(()=>{
+    if(authState!=="unauthenticated"||!developerCredentials||developerLoginAttempted.current)return;
+    developerLoginAttempted.current=true;
+    setDeveloperLoginPending(true);
+    void client.login(developerCredentials.identifier,developerCredentials.password).then(async signedIn=>{
+      session.current=signedIn;
+      await loadQueue();
+    }).catch(()=>{
+      setAuthState("unauthenticated");
+    }).finally(()=>{
+      setDeveloperLoginPending(false);
+    });
+  },[authState,client,developerCredentials,loadQueue]);
+
   async function handleLogout() {
     if (logoutPending.current) return;
+    developerLoginAttempted.current=true;
     logoutPending.current = true;
     readGeneration.current++;
     setLoadingQueue(false);
@@ -154,6 +175,7 @@ export function useOperatorSession() {
     queueReadState,
     bannerError,
     loggingOut,
+    developerLoginPending,
     loadQueue,
     handleLogout,
     onUnauthorized,

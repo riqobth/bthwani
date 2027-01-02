@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/browser"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"github.com/riqobth/bthwani/backend/internal/web"
@@ -26,6 +28,17 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if err != nil {
 		return err
 	}
+	diagnostics, err := observability.New()
+	if err != nil {
+		slog.Warn("platform diagnostics unavailable")
+	} else {
+		config.db.ConnConfig.Tracer = diagnostics
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			_ = diagnostics.Shutdown(ctx)
+		}()
+	}
 	startup, cancel := context.WithTimeout(stop, 10*time.Second)
 	defer cancel()
 	db, err := pgxpool.NewWithConfig(startup, config.db)
@@ -36,6 +49,27 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	if db.Ping(startup) != nil {
 		return errors.New("database connection failed")
 	}
+	var history *observability.History
+	if diagnostics != nil {
+		var postgres *pgxpool.Pool
+		if config.diagnosticsDB != nil {
+			postgres, err = pgxpool.NewWithConfig(stop, config.diagnosticsDB)
+			if err != nil {
+				slog.Warn("postgres diagnostics connection unavailable")
+			} else {
+				defer postgres.Close()
+			}
+		}
+		if err := diagnostics.ObservePool(db); err != nil {
+			slog.Warn("database pool diagnostics unavailable")
+		}
+		historyCtx, stopHistory := context.WithCancel(stop)
+		history = observability.StartHistory(historyCtx, diagnostics, postgres)
+		defer func() {
+			stopHistory()
+			history.Wait()
+		}()
+	}
 
 	// Local identity and payment services never inherit an external proxy.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -44,6 +78,7 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	client := &http.Client{Transport: transport, Timeout: 2 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	a := newAPI(db, config.identity.String(), client)
+	a.Observability = observability.NewHandler(history, a.Identity.RequireSubject, a.Identity.AuthorizePlatformObservability)
 	if config.developerWebhookKey != nil {
 		a.Developer.ConfigureWebhookSigning(config.developerWebhookKey, true)
 	}
@@ -55,23 +90,23 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 	webhookDeliveryDone := make(chan struct{})
 	go func() {
 		defer close(providerReconciliationDone)
-		finance.RunDailyProviderReconciliation(alertsCtx, db)
+		finance.RunDailyProviderReconciliation(observability.WithJob(alertsCtx, observability.ProviderReconciliation, diagnostics), db)
 	}()
 	go func() {
 		defer close(orderAttentionDone)
-		runOrderAttentionReconciliation(alertsCtx, db)
+		runOrderAttentionReconciliation(observability.WithJob(alertsCtx, observability.OrderAttention, diagnostics), db)
 	}()
 	go func() {
 		defer close(alertsDone)
-		a.Notifications.RunOfferAlertReconciliation(alertsCtx)
+		a.Notifications.RunOfferAlertReconciliation(observability.WithJob(alertsCtx, observability.OfferAlerts, diagnostics))
 	}()
 	go func() {
 		defer close(marketingDone)
-		a.Notifications.RunStoreOfferMarketing(alertsCtx)
+		a.Notifications.RunStoreOfferMarketing(observability.WithJob(alertsCtx, observability.StoreMarketing, diagnostics))
 	}()
 	go func() {
 		defer close(webhookDeliveryDone)
-		a.Developer.RunDeliveryRunner(alertsCtx, 2*time.Second)
+		a.Developer.RunDeliveryRunner(observability.WithJob(alertsCtx, observability.WebhookDelivery, diagnostics), 2*time.Second)
 	}()
 	defer func() {
 		stopAlerts()
@@ -120,8 +155,12 @@ func Run(stop context.Context, getenv func(string) string, output io.Writer) err
 		}
 	}
 
+	var productHandler http.Handler = mux
+	if diagnostics != nil {
+		productHandler = diagnostics.WrapHTTP(mux)
+	}
 	srv := &http.Server{
-		Handler:           newRequestHandler(mux, listener.Addr().String(), origins),
+		Handler:           newRequestHandler(productHandler, listener.Addr().String(), origins),
 		ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second,
 		WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768,
 	}

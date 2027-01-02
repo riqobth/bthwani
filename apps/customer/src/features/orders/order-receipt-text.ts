@@ -16,17 +16,19 @@ export const splitPaymentLabel:Record<NonNullable<Order['paymentSplit']>['state'
 
 // This is a copy of the recorded order summary. It does not establish tax or payment status.
 export function orderReceiptText(order:Order):string {
-  const money=(amount:number)=>formatMoney(amount,order.currency);
+  const money=(amount:number)=>`\u2066${formatMoney(amount,order.currency).replace(' ','\u00A0')}\u2069`;
   return [
-    'بثواني · ملخص الطلب رقم '+order.id,
-    'المتجر رقم '+order.storeId,
-    'حالة الطلب: '+orderStatusLabel[order.status],
+    `بثواني · ملخص الطلب رقم ${order.id}`,
+    `المتجر #${order.storeId}`,
+    `حالة الطلب: ${orderStatusLabel[order.status]}`,
     '',
-    ...order.items.map(item=>item.measuredQuantity?item.title+' · '+item.measuredQuantity.requestedBase+' '+item.measuredQuantity.baseUnit+' · '+money(item.lineTotalMinor):`${item.title} · ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.lineTotalMinor)}`),
-    ...(order.appliedCoupon?['الكوبون: '+order.appliedCoupon.code+' · الخصم '+money(order.appliedCoupon.discountMinor)]:[]),
-    'إجمالي الطلب: '+money(order.totalMinor),
-    ...(order.paymentSplit?['حصة المحفظة: '+money(order.paymentSplit.walletMinor),
-      'حصة النقد: '+money(order.paymentSplit.cashMinor),'حالة التقسيم: '+splitPaymentLabel[order.paymentSplit.state]]:
-      order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),
+    ...order.items.map(item=>item.measuredQuantity
+      ?`${item.title} · ${item.measuredQuantity.requestedBase} ${item.measuredQuantity.baseUnit} — ${money(item.lineTotalMinor)}`
+      :`${item.title} (${item.quantity} × ${money(item.unitPriceMinor)}) — ${money(item.lineTotalMinor)}`),
+    ...(order.appliedCoupon?[`الكوبون: ${order.appliedCoupon.code} · الخصم ${money(order.appliedCoupon.discountMinor)}`]:[]),
+    `إجمالي الطلب: ${money(order.totalMinor)}`,
+    ...(order.paymentSplit?[`حصة المحفظة: ${money(order.paymentSplit.walletMinor)}`,
+      `حصة النقد: ${money(order.paymentSplit.cashMinor)}`,`حالة التقسيم: ${splitPaymentLabel[order.paymentSplit.state]}`]:
+      order.paymentStatus?[`حالة الدفع: ${orderPaymentLabel[order.paymentStatus]}`]:[]),
   ].join('\n');
 }

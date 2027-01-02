@@ -53,6 +53,30 @@ func (q *Queries) BindOrderGift(ctx context.Context, arg BindOrderGiftParams) (i
 	return result, err
 }
 
+const bindOrderOnWayRequest = `-- name: BindOrderOnWayRequest :one
+SELECT commerce.bind_order_on_way_request($1::uuid,$2::bigint,
+ $3::uuid,$4::jsonb)::bigint AS result
+`
+
+type BindOrderOnWayRequestParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+	Reviewed    []byte
+}
+
+func (q *Queries) BindOrderOnWayRequest(ctx context.Context, arg BindOrderOnWayRequestParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bindOrderOnWayRequest,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.RequestKey,
+		arg.Reviewed,
+	)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bindOrderPreparationNotes = `-- name: BindOrderPreparationNotes :one
 SELECT commerce.bind_order_preparation_notes($1::uuid,$2::bigint,
  $3::uuid,$4::jsonb)::bigint AS result
@@ -1183,8 +1207,10 @@ SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, coales
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, o.delivery_latitude, o.delivery_longitude, o.assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
        CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
        (SELECT g.gift FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id)::jsonb AS gift,
+       coalesce((SELECT r.request_text FROM commerce.customer_on_way_requests r WHERE r.provider_subject=o.provider_subject AND r.order_id=o.id),'')::text AS on_the_way_request,
        coalesce((SELECT g.receipt_available FROM commerce.customer_order_gifts g WHERE g.provider_subject=o.provider_subject AND g.order_id=o.id),false)::boolean AS gift_receipt_available,
        o.item_removal_pending::boolean AS item_removal_pending,
+       commerce.customer_delivery_reschedule_pending(o.provider_subject,o.id)::boolean AS delivery_reschedule_pending,
        promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon,
        finance.order_tender_for_party(o.provider_subject,o.id,NULL)::jsonb AS payment_split,
        CASE WHEN $3::bigint IS NOT NULL THEN commerce.customer_order_store_policies(o.provider_subject,o.id) END::jsonb AS store_policies, lines.items
@@ -1215,34 +1241,36 @@ type ReadCustomerOrdersParams struct {
 }
 
 type ReadCustomerOrdersRow struct {
-	ID                      int64
-	StoreID                 int64
-	Status                  string
-	Currency                string
-	TotalMinor              int64
-	Revision                int64
-	DeliveryStatus          string
-	PaymentStatus           string
-	HandoverMethod          pgtype.Text
-	DeliveryServiceAreaID   pgtype.Int8
-	DeliveryCityName        pgtype.Text
-	DeliveryServiceAreaName pgtype.Text
-	DeliveryAddress         pgtype.Text
-	RecipientName           pgtype.Text
-	DeliverySource          pgtype.Text
-	PickupLocation          []byte
-	DeliveryLatitude        pgtype.Float8
-	DeliveryLongitude       pgtype.Float8
-	AssignedVehicle         []byte
-	AfterDeliveryReview     []byte
-	ReturnedItems           []byte
-	Gift                    []byte
-	GiftReceiptAvailable    bool
-	ItemRemovalPending      bool
-	AppliedCoupon           []byte
-	PaymentSplit            []byte
-	StorePolicies           []byte
-	Items                   []byte
+	ID                        int64
+	StoreID                   int64
+	Status                    string
+	Currency                  string
+	TotalMinor                int64
+	Revision                  int64
+	DeliveryStatus            string
+	PaymentStatus             string
+	HandoverMethod            pgtype.Text
+	DeliveryServiceAreaID     pgtype.Int8
+	DeliveryCityName          pgtype.Text
+	DeliveryServiceAreaName   pgtype.Text
+	DeliveryAddress           pgtype.Text
+	RecipientName             pgtype.Text
+	DeliverySource            pgtype.Text
+	PickupLocation            []byte
+	DeliveryLatitude          pgtype.Float8
+	DeliveryLongitude         pgtype.Float8
+	AssignedVehicle           []byte
+	AfterDeliveryReview       []byte
+	ReturnedItems             []byte
+	Gift                      []byte
+	OnTheWayRequest           string
+	GiftReceiptAvailable      bool
+	ItemRemovalPending        bool
+	DeliveryReschedulePending bool
+	AppliedCoupon             []byte
+	PaymentSplit              []byte
+	StorePolicies             []byte
+	Items                     []byte
 }
 
 func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrdersParams) ([]ReadCustomerOrdersRow, error) {
@@ -1286,8 +1314,10 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
 			&i.Gift,
+			&i.OnTheWayRequest,
 			&i.GiftReceiptAvailable,
 			&i.ItemRemovalPending,
+			&i.DeliveryReschedulePending,
 			&i.AppliedCoupon,
 			&i.PaymentSplit,
 			&i.StorePolicies,

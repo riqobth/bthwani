@@ -100,14 +100,17 @@ export function StoreInvitationInbox({
       accept,
     });
   }
+  const hasPendingCommand = !!pending && pending !== "unavailable";
   return (
-    <Stack gap="sm" testID="merchant-invitation-inbox">
+    <Stack gap="sm" width={open || hasPendingCommand ? "100%" : undefined} testID="merchant-invitation-inbox">
+      <Stack alignSelf="flex-start">
       <Button
-        variant="secondary"
-        expanded={open || !!pending}
+        compact
+        variant="ghost"
+        expanded={open || hasPendingCommand}
         disabled={disabled}
         onPress={() => {
-          if (open && !pending) {
+          if (open && !hasPendingCommand) {
             changeToken("");
           }
           setOpen((v) => !v);
@@ -115,7 +118,8 @@ export function StoreInvitationInbox({
       >
         دعوات المتاجر
       </Button>
-      {open || !!pending ? (
+      </Stack>
+      {open || hasPendingCommand ? (
         <Card padding="md" gap="sm">
           <SectionTitle>مراجعة دعوة متجر</SectionTitle>
           <Body color="muted">

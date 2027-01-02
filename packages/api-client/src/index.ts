@@ -1,6 +1,8 @@
 import {publicDiscountOperations} from './domains/promotions/public-discount';
 export type {PublicDiscount,PublicDiscountQuote} from './domains/promotions/public-discount';
 import {staffInvitationOperations} from './domains/identity/staff-invitations';
+import {systemObservabilityOperations} from './domains/platform/system-observability';
+export type {SystemWindow,SystemReport,SystemRow,SystemInterval,SystemRoute} from './domains/platform/system-observability';
 export type {StaffRole,StaffInvitation,StaffPolicy,StaffWorkspace,StaffInviteInput,StaffRevokeInput,StaffClaimInput,StaffClaimPreview,StaffInviteResult,StaffPolicyInput} from './domains/identity/staff-invitations';
 import {lotExpiryOperations} from './domains/inventory/lot-expiry';
 export type {LotExpiryPreference,LotExpiryAlert,LotExpiryAlertPage} from './domains/inventory/lot-expiry';
@@ -12,7 +14,7 @@ import {orderSafetyOperations} from './domains/commerce/order-safety';
 export type {ParticipantOrderSafety,OperatorOrderSafety,OrderSafetyReceipt,OrderSafetyCommandInput,OrderSafetyEscalation,OrderSafetyQueue,OrderSafetyResolutionInput} from './domains/commerce/order-safety';
 import {storeSuspensionOperations} from './domains/merchants/store-suspension';
 import {storeOwnershipTransferOperations} from './domains/merchants/store-ownership-transfer';
-export {validStoreOwnershipTransferInput,validStoreOwnershipTransferProposalInput,type StoreOwnershipTransferProposal,type StoreOwnershipTransferProposalInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
+export {validStoreOwnershipTransferInput,type StoreOwnershipTransferStatus,type StoreOwnershipTransferInput,type StoreOwnershipTransferReceipt} from './domains/merchants/store-ownership-transfer';
 export {validSetStoreSuspensionInput,type StoreSuspension,type SetStoreSuspensionInput} from './domains/merchants/store-suspension';
 import {preparationEstimateOperations} from './domains/merchants/preparation-estimate';
 export {validSaveStorePreparationEstimate,type StorePreparationEstimate,type OrderStorePreparationEstimate,type SaveStorePreparationEstimateInput} from './domains/merchants/preparation-estimate';
@@ -113,6 +115,18 @@ import {storePageOperations} from "./domains/content/store-pages";
 import {basketComparisonOperations} from './domains/commerce/basket-comparison';
 import { discoveryOperations } from "./domains/discovery/discovery";
 export type {DiscoveryOffer} from "./domains/discovery/discovery";
+import { reservationOperations } from './domains/reservations/reservations';
+export type * from './domains/reservations/contracts';
+export type { ReservationOfferFilters, ReservationAvailabilityQuery } from './domains/reservations/reservations';
+import { classifiedOperations } from './domains/classifieds/classifieds';
+export type * from './domains/classifieds/contracts';
+export type { ClassifiedListingFilters } from './domains/classifieds/classifieds';
+import { workforceOperations } from './domains/workforce/workforce';
+export type * from './domains/workforce/contracts';
+export type { WorkforceEmployeeFilters } from './domains/workforce/workforce';
+import { accountingOperations } from './domains/accounting/accounting';
+export type * from './domains/accounting/contracts';
+export type { AccountingQuery } from './domains/accounting/accounting';
 import { favoriteOperations } from "./domains/discovery/favorites";
 import {savedShoppingListOperations} from './domains/discovery/shopping-lists';
 export type {ShoppingListItem,SavedShoppingList,ShoppingLists} from './domains/discovery/shopping-lists';
@@ -200,7 +214,7 @@ export type { PushRole } from "./domains/notifications/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,OperatorStoreReviewReport,PublicStoreReview,MerchantStoreReview} from "./domains/discovery/store-reviews";
 export type { ConversationVisual, OrderAudio, OrderDocument, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./domains/commerce/messages";
 export { validConversationVisual, validOrderMessageBody, validOrderDocument } from "./domains/commerce/messages";
-export { ServiceError, isDefiniteWriteRejection } from "./service-error";
+export { ServiceError, InsufficientWalletBalanceError, isDefiniteWriteRejection } from "./service-error";
 export {rememberRecoveryFlow,consumeRecoveryFlow} from "./domains/identity/recovery-binding";
 export { parseHandoffProofInput } from "./domains/fulfillment/fulfillment-validation";
 export { nativeSessionFromToken } from "./domains/identity/identity-validation";
@@ -287,6 +301,7 @@ export function productClient(
     ...smartCollectionOperations(context),
     ...storeReviewOperations(context),
     ...staffInvitationOperations(context),
+    ...systemObservabilityOperations(context),
     ...checkoutOperations(context),
     ...deliveryStudyOperations(context),
     ...variableOfferOperations(context),
@@ -295,6 +310,10 @@ export function productClient(
     ...contentOperations(context),
     ...storePageOperations(context),
     ...discoveryOperations(context),
+    ...reservationOperations(context),
+    ...classifiedOperations(context),
+    ...workforceOperations(context),
+    ...accountingOperations(context),
     ...basketComparisonOperations(context),
     ...favoriteOperations(context),
     ...offerFavoriteOperations(context),
@@ -344,7 +363,7 @@ export type { InspectedWalletRefundPreview, InspectedWalletRefundReceipt, Inspec
 
 export type { PartialInspectedWalletRefundPreview, PartialInspectedWalletRefundReceipt, PartialInspectedWalletRefundInput, PartialInspectedWalletRefundReadback, PartialInspectedWalletRefund } from "./domains/finance/partial-inspected-wallet-refund";
 
-export {storeSections,sameStoreAppearance,moveStoreSection,defaultStoreSections,type StoreSection} from './domains/appearance/store-appearance-value';
+export {storeSections,sameStoreAppearance,moveStoreSection,toggleStoreSection,allowedStoreSections,storeSectionLabels,defaultStoreSections,type StoreSection} from './domains/appearance/store-appearance-value';
 
 export {canonicalGtin} from "./domains/catalog/gtin-validation";
 export type {ShoppingFinanceEvidence,ShoppingFinanceEvidencePage} from './domains/finance/shopping-finance-validation';
@@ -352,7 +371,7 @@ export {productCategoryIcons,isProductCategoryIcon,isBuiltinProductCategoryIcon,
 export {discoveryCategoryIcons,discoveryVerticalIcons,isDiscoveryCategoryIcon,isBuiltinDiscoveryCategoryIcon} from './domains/merchants/discovery-category-icons';
 export type {ProductCategoryIcon,PublicProductCategory} from './domains/catalog/contracts';
 
-export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment} from './domains/merchants/contracts';
+export type {DiscoveryCategory,DiscoveryCategoryCreate,DiscoveryCategoryUpdate,DiscoveryDestination,StoreCategoryAssignment,StoreReservationCategoryAssignment} from './domains/merchants/contracts';
 export type {ProductCategoryRequest,ProductCategoryRequestCreate,ProductCategoryRequestDecision} from './domains/catalog/contracts';
 
 export type {BuiltinProductCategoryIcon} from './domains/catalog/contracts';
@@ -419,6 +438,16 @@ export type {
   StoreSubscriptionBilling,
   CreateServiceSubscriptionInput,
 } from './domains/finance/service-subscriptions';
+
+export {
+  parseSubscriptionFeatureEntitlement,
+  evaluateSubscriptionFeatureUsage,
+} from './domains/finance/subscription-features';
+export type {
+  SubscriptionFeatureKind,
+  SubscriptionFeatureEntitlement,
+  SubscriptionFeatureEvaluation,
+} from './domains/finance/subscription-features';
 
 export {
   validThresholdMinutes,

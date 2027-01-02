@@ -393,6 +393,22 @@ func (q *Queries) ClaimGiftCreditInvitation(ctx context.Context, arg ClaimGiftCr
 	return result, err
 }
 
+const clearShoppingDelivery = `-- name: ClearShoppingDelivery :one
+SELECT finance.clear_shopping_delivery($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type ClearShoppingDeliveryParams struct {
+	Subject  pgtype.UUID
+	Evidence int64
+}
+
+func (q *Queries) ClearShoppingDelivery(ctx context.Context, arg ClearShoppingDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, clearShoppingDelivery, arg.Subject, arg.Evidence)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const consentDeliveryFunding = `-- name: ConsentDeliveryFunding :one
 SELECT finance.consent_delivery_funding($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -1164,6 +1180,25 @@ func (q *Queries) ListServiceSubscriptions(ctx context.Context, arg ListServiceS
 	return result, err
 }
 
+const listSubscriptionFeatureEntitlements = `-- name: ListSubscriptionFeatureEntitlements :one
+SELECT finance.list_subscription_feature_entitlements(
+    $1::uuid,
+    $2::bigint
+)::jsonb AS result
+`
+
+type ListSubscriptionFeatureEntitlementsParams struct {
+	Subject        pgtype.UUID
+	SubscriptionID int64
+}
+
+func (q *Queries) ListSubscriptionFeatureEntitlements(ctx context.Context, arg ListSubscriptionFeatureEntitlementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listSubscriptionFeatureEntitlements, arg.Subject, arg.SubscriptionID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listSyntheticPayouts = `-- name: ListSyntheticPayouts :one
 SELECT finance.list_synthetic_payouts($1::uuid)::jsonb AS receipts
 `
@@ -1321,6 +1356,17 @@ func (q *Queries) MerchantPartialInspectedWalletRefund(ctx context.Context, arg 
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const merchantPickupCommissionBalances = `-- name: MerchantPickupCommissionBalances :one
+SELECT finance.merchant_pickup_commission_balances($1::uuid)::jsonb AS balances
+`
+
+func (q *Queries) MerchantPickupCommissionBalances(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantPickupCommissionBalances, subject)
+	var balances []byte
+	err := row.Scan(&balances)
+	return balances, err
 }
 
 const merchantStorePaymentReadiness = `-- name: MerchantStorePaymentReadiness :one
@@ -1713,6 +1759,30 @@ func (q *Queries) ProposePlatformOffer(ctx context.Context, arg ProposePlatformO
 	return result, err
 }
 
+const publishShoppingPaymentPolicy = `-- name: PublishShoppingPaymentPolicy :one
+SELECT finance.publish_shopping_policy($1::uuid,$2::bigint,
+ $3::integer,$4::uuid)::jsonb AS policy
+`
+
+type PublishShoppingPaymentPolicyParams struct {
+	Subject  pgtype.UUID
+	Expected int64
+	Bps      int32
+	Key      pgtype.UUID
+}
+
+func (q *Queries) PublishShoppingPaymentPolicy(ctx context.Context, arg PublishShoppingPaymentPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishShoppingPaymentPolicy,
+		arg.Subject,
+		arg.Expected,
+		arg.Bps,
+		arg.Key,
+	)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
+}
+
 const readActiveOrderPayment = `-- name: ReadActiveOrderPayment :one
 SELECT finance.read_active_order_payment($1::uuid, $2::bigint,
  $3::uuid)::bigint AS entry_id
@@ -1900,6 +1970,17 @@ func (q *Queries) ReadReturnPaymentEvidenceWithCoupons(ctx context.Context, arg 
 	return page, err
 }
 
+const readShoppingPaymentPolicy = `-- name: ReadShoppingPaymentPolicy :one
+SELECT finance.shopping_policy($1::uuid)::jsonb AS policy
+`
+
+func (q *Queries) ReadShoppingPaymentPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readShoppingPaymentPolicy, subject)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
+}
+
 const reconcileSyntheticTopup = `-- name: ReconcileSyntheticTopup :one
 SELECT finance.reconcile_synthetic_topup($1::uuid,$2::text,
  $3::uuid,$4::uuid,$5::text,
@@ -2062,6 +2143,30 @@ type ReleaseOrderHoldParams struct {
 
 func (q *Queries) ReleaseOrderHold(ctx context.Context, arg ReleaseOrderHoldParams) (int64, error) {
 	row := q.db.QueryRow(ctx, releaseOrderHold, arg.Subject, arg.TargetOrder)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
+const remitMerchantPickupCommission = `-- name: RemitMerchantPickupCommission :one
+SELECT finance.remit_owned_pickup_commission($1::uuid,$2::text,
+ $3::bigint,$4::uuid)::bigint AS entry_id
+`
+
+type RemitMerchantPickupCommissionParams struct {
+	Subject   pgtype.UUID
+	Currency  string
+	Amount    int64
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) RemitMerchantPickupCommission(ctx context.Context, arg RemitMerchantPickupCommissionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, remitMerchantPickupCommission,
+		arg.Subject,
+		arg.Currency,
+		arg.Amount,
+		arg.RequestID,
+	)
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
@@ -2589,6 +2694,52 @@ func (q *Queries) SyntheticPayoutDispatch(ctx context.Context, arg SyntheticPayo
 	var dispatch []byte
 	err := row.Scan(&dispatch)
 	return dispatch, err
+}
+
+const upsertSubscriptionFeatureEntitlement = `-- name: UpsertSubscriptionFeatureEntitlement :one
+SELECT finance.upsert_subscription_feature_entitlement(
+    $1::uuid,
+    $2::bigint,
+    $3::text,
+    $4::text,
+    $5::boolean,
+    $6::bigint,
+    $7::bigint,
+    $8::integer,
+    $9::bigint,
+    $10::text
+)::jsonb AS result
+`
+
+type UpsertSubscriptionFeatureEntitlementParams struct {
+	Subject          pgtype.UUID
+	SubscriptionID   int64
+	FeatureCode      string
+	Kind             string
+	Available        bool
+	FreeQuota        pgtype.Int8
+	UsedCount        int64
+	OverageRateBps   pgtype.Int4
+	OverageUnitMinor pgtype.Int8
+	OverageCurrency  pgtype.Text
+}
+
+func (q *Queries) UpsertSubscriptionFeatureEntitlement(ctx context.Context, arg UpsertSubscriptionFeatureEntitlementParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, upsertSubscriptionFeatureEntitlement,
+		arg.Subject,
+		arg.SubscriptionID,
+		arg.FeatureCode,
+		arg.Kind,
+		arg.Available,
+		arg.FreeQuota,
+		arg.UsedCount,
+		arg.OverageRateBps,
+		arg.OverageUnitMinor,
+		arg.OverageCurrency,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const verifyGiftCreditRecipient = `-- name: VerifyGiftCreditRecipient :one

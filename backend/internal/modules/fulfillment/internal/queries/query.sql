@@ -9,7 +9,7 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        delivery_window_start, delivery_window_end,
        coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
-         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due, coalesce(commerce.captain_on_way_request($1,order_id),'')::text AS on_the_way_request
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 AND stage IN ('offered','assigned','authorized','picked_up') ORDER BY order_id;
 
@@ -18,7 +18,7 @@ SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(action)::text, sqlc.arg(proof)::text)::bigint AS revision;
 
 -- name: CaptainAvailability :one
-SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+SELECT availability_revision, remaining_seconds, service, requested_service FROM fulfillment.captain_availability
 WHERE provider_subject = $1;
 
 -- name: SetCaptainAvailability :one
@@ -271,3 +271,6 @@ SELECT fulfillment.read_external_delivery(
     sqlc.arg(id)::bigint,
     sqlc.arg(store_id)::bigint
 )::jsonb AS result;
+
+-- name: RequestCaptainService :one
+SELECT fulfillment.request_captain_service(sqlc.arg(subject)::uuid,sqlc.arg(service)::text)::jsonb AS result;

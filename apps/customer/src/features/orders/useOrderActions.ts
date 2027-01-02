@@ -1,4 +1,4 @@
-import { isDefiniteWriteRejection, type Order, type Session, type OrderCancellationPreview } from '@bthwani/api-client';
+import { InsufficientWalletBalanceError,isDefiniteWriteRejection, type Order, type Session, type OrderCancellationPreview } from '@bthwani/api-client';
 import type { ProductClient as Client } from '@bthwani/api-client';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import * as SecureStore from 'expo-secure-store';
@@ -112,7 +112,13 @@ export function useOrderActions(client: Client, session: Session, scope: string)
         classifyOrderAction(command, latest);
       // A changed projection needs a fresh review. The saved command remains
       // available for explicit recovery when its original terms still apply.
-      if (result !== 'retry' || !latest || order.revision !== latest.revision) return;
+      if (result !== 'retry' || !latest || order.revision !== latest.revision) {
+        // A newly saved command has never been sent. Retain checkpoints only
+        // for retries, where an earlier write may still have an unknown result.
+        if (!retrying) removeOrderAction(slot, scope, partition, command);
+        if (current()) setNotice({text:'تغيّرت حالة الطلب أو شروطه. راجع الإيصال قبل المتابعة.',warning:true});
+        return;
+      }
       if(command.kind==='cancel') {
         const fresh=await client.customerOrderCancellationPreview(session,command.orderId);
         if(!current()||!preview||!fresh.allowed||fresh.orderId!==command.orderId||fresh.revision!==latest.revision||
@@ -143,7 +149,10 @@ export function useOrderActions(client: Client, session: Session, scope: string)
         try {
           removeOrderAction(slot, scope, partition, command);
           if (current()) setNotice({ text: command.kind === 'pay'
-            ? 'لم يُقبل حجز المبلغ. راجع الرصيد وحالة الطلب.' : 'لم يُقبل الإلغاء. راجع حالة الطلب.', warning: true });
+            ? error instanceof InsufficientWalletBalanceError
+              ? 'الرصيد غير كافٍ لحجز المبلغ. اشحن المحفظة ثم أعد الدفع.'
+              : 'لم يُقبل حجز المبلغ. راجع حالة الطلب وشروطه.'
+            : 'لم يُقبل الإلغاء. راجع حالة الطلب.', warning: true });
         } catch {}
       } else if (current()) {
         setNotice({ text: 'لم تتأكد النتيجة. نتحقق من حالة الطلب قبل أي إعادة إرسال.', warning: true });

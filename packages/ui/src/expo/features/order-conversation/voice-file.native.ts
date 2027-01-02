@@ -5,7 +5,7 @@ import type { OrderAudio } from '@bthwani/api-client';
 export async function readVoice(uri: string): Promise<OrderAudio> {
   const file = new File(uri);
   try {
-    if (!file.exists || file.size < 12 || file.size > 1048576) throw new Error('recording');
+    if (!file.exists || file.size < 12 || file.size > 5242880) throw new Error('recording');
     return { mediaType: 'audio/mp4', base64: await file.base64() };
   } finally { if (file.exists) file.delete(); }
 }

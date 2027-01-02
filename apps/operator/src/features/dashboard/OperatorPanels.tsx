@@ -27,6 +27,7 @@ const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
 const DeveloperAdminPanel = lazy(() => import("../developer/DeveloperAdminPanel").then(module => ({ default: module.DeveloperAdminPanel })));
+const SystemObservabilityPanel = lazy(() => import("../observability/SystemObservabilityPanel").then(module => ({default:module.SystemObservabilityPanel})));
 const FeatureFeasibilityPanel = lazy(() => import("../feasibility/FeatureFeasibilityPanel").then(module => ({ default: module.FeatureFeasibilityPanel })));
 const DeliverySubscriptionStudy = lazy(() => import("../promotions/delivery/DeliverySubscriptionStudy").then(module => ({ default: module.DeliverySubscriptionStudy })));
 const GlobalShoppingPanel = lazy(() => import("../shopping/GlobalShoppingPanel").then(module => ({ default: module.GlobalShoppingPanel })));
@@ -56,6 +57,9 @@ const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration
 const DiscoveryCategoriesPanel = lazy(() => import("../stores/DiscoveryCategoriesPanel").then(module => ({ default: module.DiscoveryCategoriesPanel })));
 const PublishedStoreDirectory = lazy(() => import("../stores/PublishedStoreDirectory").then(module => ({ default: module.PublishedStoreDirectory })));
 const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
+const ClassifiedsModerationPanel = lazy(() => import("../classifieds/ClassifiedsModerationPanel").then(module => ({ default: module.ClassifiedsModerationPanel })));
+const CompanyEmployeesPanel = lazy(() => import("../employees/CompanyEmployeesPanel").then(module => ({ default: module.CompanyEmployeesPanel })));
+const CompanyAccountingPanel = lazy(() => import("../company-finance/CompanyAccountingPanel").then(module => ({ default: module.CompanyAccountingPanel })));
 
 // A failed workspace download can occur after deployment or a connection
 // interruption. Keep navigation available and offer an explicit reload.
@@ -113,7 +117,11 @@ export const sectionDescriptions: Record<string,string> = {
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
   policies:"راجع القواعد السارية ونطاقها وانتقل إلى القسم المسؤول عن إدارتها.",
   developer:"إدارة مفاتيح API المحددة ونقاط Webhook الموقّعة وسجل التسليم المحجوب.",
+ "system-observability":"راقب زمن استجابة API وضغط قاعدة البيانات والمهام الخلفية ضمن فترة محددة.",
   "global-shopping":"إدارة طلبات الشراء من المواقع العالمية بشكل منفصل عن «وصل لي».",
+  classifieds:"مراجعة إعلانات السوق المفتوح الشخصية والبلاغات دون عرض أرقام التواصل.",
+  "company-employees":"إدارة سجل موظفي شركة بثواني والمناوبات والمستندات بمعزل عن حسابات الدخول والصلاحيات.",
+  "company-accounting":"دفتر المالية الداخلية للشركة (فواتير الموردين والمصروفات والأجور والسلف) بمعزل عن دفاتر التجار الخاصة.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -429,6 +437,12 @@ export function OperatorPanels({
             ),
           },
           {
+            key: "system-observability",
+            label: "مراقبة النظام",
+            children: <SystemObservabilityPanel active={activeKey==="system-observability"} client={client} session={session}
+              onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
+          },
+          {
             key: "feature-feasibility",
             label: "دراسات الجدوى",
             children: <FeatureFeasibilityPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
@@ -438,6 +452,21 @@ export function OperatorPanels({
             label: "الشراء من المواقع العالمية",
             children: <GlobalShoppingPanel client={client} session={session} active={activeKey==="global-shopping"}
               onUnauthorized={onUnauthorized} onForbidden={onForbidden}/> ,
+          },
+          {
+            key: "classifieds",
+            label: "السوق المفتوح",
+            children: <ClassifiedsModerationPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
+          },
+          {
+            key: "company-employees",
+            label: "الموظفون",
+            children: <CompanyEmployeesPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
+          },
+          {
+            key: "company-accounting",
+            label: "المالية الداخلية",
+            children: <CompanyAccountingPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>,
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>

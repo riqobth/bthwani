@@ -1,8 +1,11 @@
+import Feather from '@expo/vector-icons/Feather';
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import {AppState} from 'react-native';
+import {AppState,Pressable,View} from 'react-native';
 import { isDefiniteWriteRejection, ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type ConversationVisual,type OrderMessagePage,type ProductClient as Client,type Session } from '@bthwani/api-client';
+import { controlMetrics,radii } from '@bthwani/design-system';
 import { Body,Button,Field,Row,Stack } from '../../components/primitives';
+import { useDesignTheme } from '../../theme/provider';
 import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
 import {VisualPicker,VisualPlayback} from './VisualMessage';
@@ -10,7 +13,7 @@ import {ConversationVisualAttachment} from './ConversationVisualAttachment';
 import {pickOrderDocument} from './document-file';
 import {shareOrderDocument} from './share-document';
 import {localSimulation} from '../../development/local-simulation';
-import {conversationCommands,conversationDrafts,type ConversationCommand as Pending} from './conversation-memory';
+import {beginConversationMedia,conversationCommands,conversationDrafts,endConversationMedia,type ConversationCommand as Pending} from './conversation-memory';
 
 type ConversationProps={
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
@@ -23,8 +26,10 @@ export function OrderConversation(props:ConversationProps){
  return <ScopedOrderConversation key={scope} {...props} scope={scope}/>;
 }
 function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,initialOpen=false}:ConversationProps&{scope:string}){
+ const theme=useDesignTheme();
  const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
+ const [showAttach,setShowAttach]=useState(false);
  const [pending,setPending]=useState<Pending|null>(()=>conversationCommands.get(scope)??null);
  const [draft,setDraftState]=useState(()=>pending?.audio||pending?.document||pending?.visual?'':pending?.body??conversationDrafts.get(scope)??'');
  const setDraft=useCallback((value:string)=>{
@@ -35,6 +40,12 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
  const [visual,setVisual]=useState<ConversationVisual|null>(()=>pending?.visual??null);
  const [picking,setPicking]=useState(false);
+ const pickingRef=useRef(false);
+ const setPickingState=useCallback((value:boolean)=>{
+  if(value&&!pickingRef.current)beginConversationMedia();
+  else if(!value&&pickingRef.current)endConversationMedia();
+  pickingRef.current=value;setPicking(value);
+ },[]);
  const remember=useCallback((command:Pending|null)=>{
   if(command)conversationCommands.set(scope,command);else conversationCommands.delete(scope);
   setPending(command);
@@ -46,6 +57,16 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  },[remember,setDraft]);
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
+ const recordingRef=useRef(false);
+ const setRecordingState=useCallback((value:boolean)=>{
+  if(value&&!recordingRef.current)beginConversationMedia();
+  else if(!value&&recordingRef.current)endConversationMedia();
+  recordingRef.current=value;setRecording(value);
+ },[]);
+ useEffect(()=>()=>{
+  if(pickingRef.current){pickingRef.current=false;endConversationMedia()}
+  if(recordingRef.current){recordingRef.current=false;endConversationMedia()}
+ },[]);
  const writing=useRef(false);
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
@@ -77,8 +98,15 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
    if(live&&active&&attempt===generation&&before===undefined)timer=setTimeout(()=>void load(),8000);
   }
   const subscription=AppState.addEventListener('change',state=>{
-   active=state==='active';generation++;accessEpoch.current++;
+   active=state==='active';generation++;
    if(timer!==undefined)clearTimeout(timer);
+   // Do not unmount pickers or invalidate in-flight media/permission results
+   // when the system picker or permission dialog briefly backgrounds the app.
+   if(pickingRef.current||recordingRef.current){
+    if(active&&!sending)void load();
+    return;
+   }
+   accessEpoch.current++;
    setRead(undefined);
    if(active&&!sending)void load();
   });
@@ -110,10 +138,12 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
  async function selectDocument(){
   if(picking||sending||recording||pending)return;
   const epoch=accessEpoch.current;
-  setPicking(true);setNotice('');
-  try{const doc=await pickOrderDocument();if(doc&&epoch===accessEpoch.current)setDocument(doc)}
-  catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 1 ميغابايت.')}
-  finally{setPicking(false)}
+  setPickingState(true);setNotice('');
+  try{
+   const doc=await pickOrderDocument();
+   if(doc&&epoch===accessEpoch.current){setDocument(doc);setShowAttach(false)}
+  }catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 5 ميغابايت.')}
+  finally{setPickingState(false)}
  }
  async function markRead(throughId:number){
   if(marking||writing.current)return;
@@ -129,62 +159,101 @@ function ScopedOrderConversation({client,session,orderId,storeId,canSend,scope,i
   }
   finally{setMarking(false)}
  }
- return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
-  <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
-  {open?<Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-   {notice?<Body role="status">{notice}</Body>:null}
-   {page===undefined?<Body role="status">جارٍ قراءة المحادثة…</Body>:
-    page==='unavailable'?<Stack gap="xs">
-     <Body role="alert">تعذّرت قراءة المحادثة.</Body>
-     <Button disabled={sending} onPress={()=>setVersion(n=>n+1)}>إعادة القراءة</Button>
+ return <Stack gap="xs" testID={`order-conversation-${orderId}`}>
+  <Row alignItems="center" justifyContent="space-between" gap="sm">
+   <Button compact variant="ghost" expanded={open} onPress={()=>{setRecordingState(false);setShowAttach(false);setRead(undefined);accessEpoch.current++;setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
+   {open&&before===undefined&&page!==undefined&&page!=='unavailable'&&page.items[0]?<Button compact variant="ghost" disabled={marking||sending}
+    onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد كمقروء</Button>:null}
+  </Row>
+  {open?<Stack gap="sm" padding="sm" borderWidth={1} borderColor="border" radius="card" background="canvas">
+   {notice?<Body size="caption" color="muted" role="status">{notice}</Body>:null}
+   {page===undefined?<Body size="caption" color="muted" role="status">جارٍ تحميل المحادثة…</Body>:
+    page==='unavailable'?<Stack gap="xs" alignItems="flex-start">
+     <Body size="caption" role="alert" color="warning">تعذّرت قراءة المحادثة.</Body>
+     <Button compact variant="secondary" disabled={sending} onPress={()=>setVersion(n=>n+1)}>إعادة القراءة</Button>
     </Stack>:<>
-     {!page.items.length?<Body>لا توجد رسائل في هذه الصفحة.</Body>:null}
-     {[...page.items].reverse().map(message=><Stack key={message.id} gap="xs" padding="sm" radius="medium"
-      background={message.role===(storeId===undefined?'customer':'merchant')?'tint':'surface'}>
-      <Body emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
-      <Body>{message.body}</Body>
-      {message.audio?<MessageAudio client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
-      {message.image||message.video?<ConversationVisualAttachment kind={message.video?'video':'image'}
-       load={()=>client.orderVisual(session,orderId,storeId,message.id,message.video?'video':'image')}/>:null}
-      {message.document?<MessageDocument client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
-      <Body color="muted">{formatDate(message.sentAt)}</Body>
-     </Stack>)}
-     {before===undefined&&page.items[0]?<Button variant="ghost" disabled={marking||sending}
-      onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد الرسائل كمقروءة</Button>:null}
-     <Row gap="sm" flexWrap="wrap">
-      {back.length?<Button disabled={sending} variant="ghost" onPress={()=>{
+     {!page.items.length?<Body size="caption" color="muted" align="center">لا توجد رسائل بعد. اكتب رسالتك بالأسفل.</Body>:
+      <Stack gap="xs">
+       {[...page.items].reverse().map(message=>{
+        const mine=message.role===(storeId===undefined?'customer':'merchant');
+        return <View key={message.id} style={{alignSelf:mine?'flex-start':'flex-end',maxWidth:'85%',paddingHorizontal:12,paddingVertical:8,
+         borderRadius:radii.card,borderWidth:mine?0:1,borderColor:theme.border,
+         backgroundColor:mine?theme.tint:theme.surface,gap:4}}>
+         <Body size="caption" emphasis="strong" color={mine?'accent':'muted'}>{message.role==='customer'?'العميل':'التاجر'}</Body>
+         <Body>{message.body}</Body>
+         {message.audio?<MessageAudio client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
+         {message.image||message.video?<ConversationVisualAttachment kind={message.video?'video':'image'}
+          load={()=>client.orderVisual(session,orderId,storeId,message.id,message.video?'video':'image')}/>:null}
+         {message.document?<MessageDocument client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
+         <Body size="caption" color="muted">{formatDate(message.sentAt)}</Body>
+        </View>;
+       })}
+      </Stack>}
+     {back.length||page.more?<Row gap="xs" justifyContent="center">
+      {back.length?<Button compact disabled={sending} variant="ghost" onPress={()=>{
        setBefore(back.at(-1));setBack(v=>v.slice(0,-1));
-      }}>الرسائل الأحدث</Button>:null}
-      {page.more?<Button disabled={sending} onPress={()=>{
+      }}>الأحدث</Button>:null}
+      {page.more?<Button compact disabled={sending} variant="ghost" onPress={()=>{
        const last=page.items.at(-1)?.id;
        if(last!==undefined){setBack(v=>[...v,before]);setBefore(last)}
-      }}>الرسائل الأقدم</Button>:null}
-     </Row>
+      }}>الأقدم</Button>:null}
+     </Row>:null}
     </>}
-   {(canSend||pending)&&page!==undefined&&page!=='unavailable'?<>
-    {!pending&&!audio&&!document&&!visual?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
-    {!pending&&!audio&&!document&&!visual?<Button variant="secondary" disabled={sending||recording||picking}
-     onPress={()=>void selectDocument()}>اختيار مستند PDF</Button>:null}
-    {!pending&&!audio&&!document&&!visual?<VisualPicker disabled={sending||recording||picking} onReady={setVisual} onBusy={setPicking}/>:null}
-    {visual?<Stack gap="sm"><VisualPlayback visual={visual}/>
-     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال الوسائط</Button>
-     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setVisual(null)}>حذف الوسائط المختارة</Button>
+   {(canSend||pending)&&page!==undefined&&page!=='unavailable'?<Stack gap="xs">
+    {showAttach&&!pending&&!audio&&!document&&!visual?<Row gap="sm" alignItems="center" flexWrap="wrap">
+     <VoiceRecorder compact disabled={sending||picking} onReady={value=>{setAudio(value);setShowAttach(false)}} onBusy={setRecordingState}/>
+     <VisualPicker compact disabled={sending||recording||picking} onReady={value=>{setVisual(value);setShowAttach(false)}} onBusy={setPickingState}/>
+     <Pressable accessibilityRole="button" accessibilityLabel="اختيار مستند PDF"
+      disabled={sending||recording||picking}
+      onPress={()=>void selectDocument()}
+      style={{width:40,height:40,alignItems:'center',justifyContent:'center',borderRadius:radii.pill,
+       backgroundColor:theme.tint,borderWidth:1,borderColor:theme.border,opacity:sending||recording||picking?0.5:1}}>
+      <Feather name="file-text" size={18} color={theme.accent} accessible={false}/>
+     </Pressable>
+    </Row>:null}
+    {visual?<Stack gap="xs" padding="xs" background="surface" radius="control" borderWidth={1} borderColor="border"><VisualPlayback visual={visual}/>
+     <Row gap="xs">
+      <Button compact flex={1} variant="primary" disabled={sending||!!pending} onPress={()=>void send()}>إرسال</Button>
+      <Button compact variant="ghost" disabled={sending||!!pending} onPress={()=>setVisual(null)}>حذف</Button>
+     </Row>
     </Stack>:null}
-    {document?<Stack gap="sm">
-     <Body>تم اختيار مستند PDF للمحادثة.</Body>
-     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال المستند</Button>
-     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setDocument(null)}>حذف المستند المختار</Button>
+    {document?<Stack gap="xs" padding="xs" background="surface" radius="control" borderWidth={1} borderColor="border">
+     <Body size="caption">تم اختيار مستند PDF.</Body>
+     <Row gap="xs">
+      <Button compact flex={1} variant="primary" disabled={sending||!!pending} onPress={()=>void send()}>إرسال</Button>
+      <Button compact variant="ghost" disabled={sending||!!pending} onPress={()=>setDocument(null)}>حذف</Button>
+     </Row>
     </Stack>:null}
-    {audio?<Stack gap="sm">
+    {audio?<Stack gap="xs" padding="xs" background="surface" radius="control" borderWidth={1} borderColor="border">
      <VoicePlayback audio={audio}/>
-     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال التسجيل الصوتي</Button>
-     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setAudio(null)}>حذف التسجيل</Button>
+     <Row gap="xs">
+      <Button compact flex={1} variant="primary" disabled={sending||!!pending} onPress={()=>void send()}>إرسال</Button>
+      <Button compact variant="ghost" disabled={sending||!!pending} onPress={()=>setAudio(null)}>حذف</Button>
+     </Row>
     </Stack>:null}
-    <Field aria-label="نص الرسالة" label="نص الرسالة" value={draft} onChangeText={setDraft}
-     maxLength={1000} disabled={sending||!!pending}/>
-    {(!audio&&!document&&!visual)||pending?<Button variant="primary" disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
-     onPress={()=>void send()}>{pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}</Button>:null}
-   </>:null}
+    {(!audio&&!document&&!visual)||pending?<Row alignItems="center" gap="xs">
+     {!pending?<Pressable accessibilityRole="button" accessibilityLabel={showAttach?'إغلاق المرفقات':'إرفاق ملف أو تسجيل صوتي'}
+      onPress={()=>setShowAttach(v=>!v)} disabled={sending||recording||picking}
+      style={{width:40,height:40,borderRadius:radii.pill,backgroundColor:showAttach?theme.tint:theme.surface,
+       borderWidth:1,borderColor:showAttach?theme.accent:theme.controlBorder,alignItems:'center',justifyContent:'center'}}>
+      <Feather name={showAttach?'x':'paperclip'} size={18} color={showAttach?theme.accent:theme.muted} accessible={false}/>
+     </Pressable>:null}
+     <Stack flex={1}>
+      <Field compact aria-label="نص الرسالة" placeholder="اكتب رسالة…" value={draft} onChangeText={setDraft}
+       maxLength={1000} disabled={sending||!!pending}/>
+     </Stack>
+     <Pressable accessibilityRole="button" accessibilityLabel={pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}
+      disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
+      onPress={()=>void send()}
+      style={{width:40,height:Math.max(40,controlMetrics.compactHeight-4),borderRadius:radii.pill,
+       backgroundColor:sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))?theme.disabled:theme.action,
+       alignItems:'center',justifyContent:'center'}}>
+      <Feather name="send" size={18}
+       color={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))?theme.disabledText:theme.onAction}
+       accessible={false}/>
+     </Pressable>
+    </Row>:null}
+   </Stack>:null}
   </Stack>:null}
  </Stack>;
 }

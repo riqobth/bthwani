@@ -47,6 +47,7 @@ export function parseCaptainJoinRequest(value: unknown): CaptainJoinRequest {
     typeof value.fullName !== "string" ||
     typeof value.phone !== "string" ||
     typeof value.city !== "string" ||
+    !["delivery","passenger",null].includes(value.requestedService as string|null) ||
     typeof value.vehicleType !== "string" ||
     !vehicleTypes.has(value.vehicleType) ||
     (value.experienceNote !== null && typeof value.experienceNote !== "string") ||
@@ -96,6 +97,7 @@ export function captainJoinOperations(context: ClientContext) {
           input.phone.trim().length < 6 ||
           input.city.trim().length < 2 ||
           !vehicleTypes.has(input.vehicleType) ||
+          !["delivery","passenger"].includes(input.requestedService) ||
           input.purposeAcknowledged !== true
         ) {
           throw new ServiceError(400);
@@ -108,6 +110,7 @@ export function captainJoinOperations(context: ClientContext) {
             phone: input.phone.trim(),
             city: input.city.trim(),
             vehicleType: input.vehicleType,
+            requestedService: input.requestedService,
             ...(input.experienceNote?.trim()
               ? { experienceNote: input.experienceNote.trim() }
               : {}),

@@ -3,6 +3,7 @@ import type { components } from "../../generated/api.generated.ts";
 import { ServiceError } from "../../service-error";
 import { record, storeId } from "../../validation/primitives";
 import type { Session } from "../identity/contracts";
+import { parseSubscriptionFeatureEntitlement, type SubscriptionFeatureEntitlement } from "./subscription-features.ts";
 
 export type SubscriptionInvoice = components["schemas"]["SubscriptionInvoice"];
 export type ServiceSubscription = components["schemas"]["ServiceSubscription"];
@@ -19,7 +20,7 @@ export interface CreateServiceSubscriptionInput {
   gracePeriodDays?: number;
 }
 
-const currencyPattern = /^[A-Z]{3}$/;
+const currencyPattern = /^(?:[A-Z]{3}|YER-SANAA|YER-ADEN)$/;
 const planCodePattern = /^[a-z0-9][a-z0-9_-]*$/;
 const entitlementStates = new Set([
   "active",
@@ -254,6 +255,40 @@ export function serviceSubscriptionOperations(context: ClientContext) {
         );
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseServiceSubscription(r.data);
+      }),
+    listSubscriptionFeatureEntitlements: (s: Session, subscriptionId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(subscriptionId)) throw new ServiceError(400);
+        const r = await api.GET("/finance/subscriptions/{subscriptionId}/features", {
+          signal,
+          headers: headers(s),
+          params: { path: { subscriptionId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseSubscriptionFeatureEntitlement);
+      }),
+    upsertSubscriptionFeatureEntitlement: (
+      s: Session,
+      subscriptionId: number,
+      input: SubscriptionFeatureEntitlement,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(subscriptionId)) throw new ServiceError(400);
+        let validated: SubscriptionFeatureEntitlement;
+        try {
+          validated = parseSubscriptionFeatureEntitlement(input);
+        } catch {
+          throw new ServiceError(400);
+        }
+        const r = await api.PUT("/finance/subscriptions/{subscriptionId}/features", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { subscriptionId } },
+          body: validated,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseSubscriptionFeatureEntitlement(r.data);
       }),
   };
 }

@@ -5,9 +5,9 @@ import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '../theme/provider';
 
 /** Only optional sections are reorderable. Catalog, warnings and cart remain fixed. */
-export function StoreSections({appearance,content}:{appearance?:StoreAppearance;content:Record<StoreSection,ReactNode>}){
+export function StoreSections({appearance,content}:{appearance?:StoreAppearance;content:Partial<Record<StoreSection,ReactNode>>}){
  const order=storeSections(appearance??defaultStoreAppearance);
- return <>{order.map(section=><StoreSectionSlot key={section}>{content[section]}</StoreSectionSlot>)}</>;
+ return <>{order.map(section=>content[section]?<StoreSectionSlot key={section}>{content[section]}</StoreSectionSlot>:null)}</>;
 }
 function StoreSectionSlot({children}:{children:ReactNode}){return <>{children}</>}
 export function StoreCampaignSurface({title,storeName,children}:{title:string;storeName:string;children:ReactNode}){
@@ -53,7 +53,7 @@ export function StoreSectionSample({section,onAddBundle,sampleTitle}:{section:St
  </Stack>:<Stack gap="sm">
   <ItemTitle>حزم المتجر</ItemTitle>
   <StoreBundleSurface name="حزمة تجريبية"><Body>{sampleTitle??'منتج تجريبي'} × 1</Body>
-   <Button onPress={()=>onAddBundle?.()} disabled={!onAddBundle}>إضافة حزمة حزمة تجريبية</Button>
+   <Button onPress={()=>onAddBundle?.()} disabled={!onAddBundle}>إضافة حزمة تجريبية</Button>
   </StoreBundleSurface>
  </Stack>;
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -71,7 +72,7 @@ func (a Identity) providerSessionRequest(r *http.Request, method, path string) (
 			defer fresh.CloseIdleConnections()
 		}
 	}
-	return client.Do(req)
+	return observability.DoDependency(&client, req, observability.IdentityProvider)
 }
 
 func decodeProviderSessionResponse(resp *http.Response, out any) bool {

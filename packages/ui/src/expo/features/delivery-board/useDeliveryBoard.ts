@@ -4,9 +4,9 @@ import { productClient,ServiceError,type ProductClient,type Session,type Deliver
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
-import { nativeDevelopmentSession } from '../../development/dev-session';
+import { developmentLoginCredentials,nativeDevelopmentSession,useDevelopmentAutoLogin } from '../../development/dev-session';
 import {confirmationFeedback} from '../feedback/confirmation';
-import {clearOrderConversationDrafts} from '../order-conversation/conversation-memory';
+import {clearOrderConversationDrafts,hasActiveConversationMedia} from '../order-conversation/conversation-memory';
 
 export type Client = ProductClient;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -29,7 +29,9 @@ function connect(){
 export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>,beforeLogout?:()=>Promise<void>){
  const client=useMemo(connect,[]);
  const stored=useMemo(()=>nativeDevelopmentSession(role),[role]);
- const [session,setSession]=useState<Session|null>(()=>Platform.OS==='web'?{mode:'browser'}:stored.read());
+ const automaticCredentials=useMemo(()=>developmentLoginCredentials(role),[role]);
+ const initialSession=useMemo(()=>Platform.OS==='web'?{mode:'browser' as const}:stored.read(),[stored]);
+ const [session,setSession]=useState<Session|null>(initialSession);
  const [visible,setVisible]=useState(AppState.currentState!=='background');
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
@@ -39,7 +41,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const [message,setMessage]=useState('');
  const [messageTone,setMessageTone]=useState<'success'|'warning'>('warning');
  const [readFailure,setReadFailure]=useState(false);
- const [busy,setBusy]=useState(false);
+ const [busy,setBusy]=useState(()=>!!automaticCredentials&&(!initialSession||Platform.OS==='web'));
  const [logoutPending,setLogoutPending]=useState(false);
  const [refresh,setRefresh]=useState(0);
  const generation=useRef(0);
@@ -56,12 +58,23 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    if(state==='inactive')return;
    if(state!=='active'){
     generation.current++;
-    setRows(null);setAccount(undefined);setPassword('');showMessage('');
-   }else setRefresh(value=>value+1);
-   setVisible(state==='active');
+    if(!hasActiveConversationMedia()){
+     setRows(null);setAccount(undefined);setPassword('');showMessage('');
+     setVisible(false);
+    }
+   }else{
+    setRefresh(value=>value+1);
+    setVisible(true);
+   }
   });
   return ()=>sub.remove();
  },[showMessage]);
+
+ const automaticLoginAttempt=useRef(false);
+ const rememberAutomaticSession=useCallback((signedIn:Session)=>{stored.remember(signedIn);setSession(signedIn)},[stored]);
+ const automaticLoginFailure=useCallback(()=>{if(Platform.OS==='web')setSession(null);showMessage('تعذّر تسجيل الدخول بالحساب التجريبي. تحقّق من اتصال بيئة التطوير.')},[showMessage]);
+ useDevelopmentAutoLogin(role,client,session,visible&&!automaticLoginAttempt.current,
+  rememberAutomaticSession,setBusy,automaticLoginFailure,Platform.OS==='web');
 
  // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts and fences the active polling generation.
  useEffect(()=>{
@@ -99,6 +112,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     const signedIn=await (kind==='login'?client.login(email.trim(),password):client.register(email.trim(),password));
     stored.remember(signedIn);setSession(signedIn);
    }else if(kind==='logout'&&session){
+    automaticLoginAttempt.current=true;
     clearOrderConversationDrafts();
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
@@ -120,6 +134,8 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     setRows(null);showMessage(conflict);
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&e.status===422){
     setRows(null);showMessage('لم تعتمد المالية أجر هذه المهمة بعد. حدّث القائمة لاحقًا أو تواصل مع الدعم.');
+   }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&e.status===402){
+    setRows(null);showMessage('تغطية العهدة النقدية غير كافية لقبول هذا الطلب. تحقّق من رصيد العهدة ثم أعد المحاولة.');
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&[404,409].includes(e.status)){
     setRows(null);showMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
    }else if(e instanceof ServiceError&&e.status===409){

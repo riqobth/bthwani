@@ -12,10 +12,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-var (
-	subscriptionPlanCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-	subscriptionCurrencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
-)
+var subscriptionPlanCodePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 func validSubscriptionLabel(raw string, minLen, maxLen int) (string, bool) {
 	trimmed := strings.TrimSpace(raw)
@@ -32,7 +29,7 @@ func validSubscriptionLabel(raw string, minLen, maxLen int) (string, bool) {
 }
 
 func validSubscriptionCurrency(raw string) bool {
-	return subscriptionCurrencyPattern.MatchString(raw)
+	return httpapi.ValidCurrencyCodeSyntax(raw)
 }
 
 func validSubscriptionPlanCode(raw string) (string, bool) {

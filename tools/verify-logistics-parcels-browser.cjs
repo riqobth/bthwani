@@ -1,3 +1,4 @@
+const { screenshotPath } = require('./browser-artifacts.cjs');
 // Verify Logistics (parcels / «وصل لي») screens across customer, captain, and operator.
 // Checks Arabic RTL, zero WCAG 2.1 AA axe violations, console errors, and 4xx/5xx responses.
 const assert = require('node:assert/strict');
@@ -35,14 +36,23 @@ async function login(browser, role) {
   const page = await context.newPage();
   const consoleErrors = [];
   const httpErrors = [];
+  let expectedPolicyRejection = false;
+  let expectedPolicyConsoleError = false;
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() === 'error') {
+      if (expectedPolicyConsoleError && msg.text().includes('400')) expectedPolicyConsoleError = false;
+      else consoleErrors.push(msg.text());
+    }
   });
   page.on('response', (response) => {
     const status = response.status();
-    if (status >= 400) httpErrors.push(`${status} ${response.request().method()} ${response.url()}`);
+    const expected = expectedPolicyRejection && status === 400 && response.request().method() === 'POST' &&
+      response.url().includes('/operator/logistics/parcels/');
+    if (expected) expectedPolicyRejection = false;
+    else if (status >= 400) httpErrors.push(`${status} ${response.request().method()} ${response.url()}`);
   });
-  return { context, origin, page, consoleErrors, httpErrors };
+  return { context, origin, page, consoleErrors, httpErrors,
+    allowNextPolicyRejection: () => { expectedPolicyRejection = true; expectedPolicyConsoleError = true; } };
 }
 
 async function audit(page, label) {
@@ -63,9 +73,37 @@ async function audit(page, label) {
   return { label, dir, violations };
 }
 
+async function publishFragileDenyingPolicy(browser) {
+  const session = await login(browser, 'operator');
+  try {
+    await session.page.goto(`${session.origin}/#/logistics`, { waitUntil: 'domcontentloaded' });
+    await session.page.getByRole('link', { name: 'شروط خدمة وصل لي', exact: true }).click();
+    await session.page.getByRole('button', { name: 'إنشاء إصدار سياسة', exact: true }).waitFor({ timeout: 30000 });
+    await session.page.getByRole('button', { name: 'إنشاء إصدار سياسة', exact: true }).click();
+    await session.page.getByRole('checkbox', { name: 'وثائق', exact: true }).check();
+    await session.page.getByRole('checkbox', { name: 'صغير', exact: true }).check();
+    for (const label of ['طعام', 'إلكترونيات', 'ملابس', 'أخرى', 'متوسط', 'كبير', 'كبير جدًا']) {
+      const option = session.page.getByRole('checkbox', { name: label, exact: true }).first();
+      if (await option.isChecked()) await option.uncheck();
+    }
+    await session.page.locator('#parcel-policy-weight').fill('2');
+    await session.page.getByRole('checkbox', { name: 'السماح بطلب شحن غرض قابل للكسر', exact: true }).uncheck();
+    await session.page.getByRole('button', { name: 'مراجعة الإصدار', exact: true }).click();
+    await session.page.getByRole('dialog', { name: 'تأكيد اعتماد سياسة وصل لي' }).waitFor();
+    await session.page.getByRole('button', { name: 'تأكيد الاعتماد', exact: true }).click();
+    await session.page.waitForTimeout(1500);
+    const body = await session.page.locator('body').innerText();
+    await session.page.screenshot({ path: screenshotPath('bthwani-parcel-policy-operator-result.png'), fullPage: true });
+    assert.match(body, /تم اعتماد إصدار سياسة وصل لي رقم [0-9٠-٩]+\./, 'Operator policy was not published');
+    console.log('PASS operator published parcel policy denying fragile requests');
+  } finally {
+    await session.context.close();
+  }
+}
+
 async function checkRole(browser, role, navigateAndWait) {
   const session = await login(browser, role);
-  const entry = { role, url: '', dir: null, violations: [], consoleErrors: [], httpErrors: [], error: null };
+  const entry = { role, url: '', dir: '', violations: [], consoleErrors: [], httpErrors: [], error: null };
   try {
     await navigateAndWait(session);
     entry.url = session.page.url();
@@ -87,12 +125,74 @@ async function checkRole(browser, role, navigateAndWait) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--no-proxy-server'] });
   try {
+    await publishFragileDenyingPolicy(browser);
     const results = [
       await checkRole(browser, 'customer', async ({ origin, page }) => {
         await page.goto(`${origin}/?account=1`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'وصل لي' }).click({ timeout: 30000 });
-        await page.getByText('العودة إلى إدارة الحساب').waitFor({ timeout: 30000 });
+        await page.getByRole('button', { name: 'رجوع', exact: true }).waitFor({ timeout: 30000 });
         await page.getByText('وصل لي').first().waitFor({ timeout: 30000 });
+        await page.getByTestId('customer-parcel-request-form').waitFor({ timeout: 30000 });
+        assert.equal(await page.getByText('تذكير سلتك', { exact: true }).count(), 0,
+          'Shopping basket reminders must not appear on the parcel request route');
+        assert.equal(await page.getByText('طرود', { exact: true }).count(), 0, 'Customer copy must avoid the prohibited term');
+        assert.equal(await page.getByRole('textbox', { name: 'خط العرض' }).count(), 0,
+          'Manual coordinate inputs should stay tucked away until requested');
+        for (const section of ['parcel-pickup-section', 'parcel-dropoff-section', 'parcel-details-section']) {
+          await page.getByTestId(section).waitFor({ state: 'visible' });
+        }
+        const form = page.getByTestId('customer-parcel-request-form');
+        await form.getByRole('button', { name: 'إضافة تفاصيل وصول اختيارية' }).click();
+        await form.getByRole('textbox', { name: 'تفاصيل وصول الاستلام (اختياري)' }).waitFor();
+        await form.getByRole('button', { name: 'تم', exact: true }).click();
+        await page.setViewportSize({ width: 390, height: 844 });
+        const submit = form.getByRole('button', { name: 'إرسال طلب التوصيل' });
+        const box = await submit.boundingBox();
+        assert.ok(box && box.y + box.height <= 844, 'Submit must fit in the mobile viewport');
+        await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-top.png') });
+        for (const [label, address] of [['الاستلام', 'مدخل الحي التجريبي'], ['التسليم', 'مكتب الاستلام التجريبي']]) {
+          await form.getByRole('textbox', { name: 'عنوان ' + label }).fill(address);
+          await form.getByRole('button', { name: 'تحديد موقع ' + label }).click();
+          await form.getByRole('button', { name: 'استخدام موقع تجريبي' }).click();
+        }
+        await page.getByRole('textbox', { name: 'اسم المستلم' }).fill('مستلم تجريبي');
+        await page.getByRole('textbox', { name: 'وصف الغرض' }).fill('مستندات اختبار محلية');
+        await submit.click();
+        await page.getByText(/^تم تأكيد طلب وصل لي #/).waitFor({ timeout: 30000 });
+        console.log('PASS customer submitted a lightweight synthetic request with two pins');
+      }),
+      await checkRole(browser, 'operator', async ({ origin, page, allowNextPolicyRejection }) => {
+        await page.goto(`${origin}/#/logistics`, { waitUntil: 'domcontentloaded' });
+        await page.getByText('طلبات وصل لي').waitFor({ timeout: 30000 });
+        const row = page.locator('tr').filter({ hasText: 'مستندات اختبار محلية' }).first();
+        await row.getByRole('button', { name: 'تسعير / تحديث' }).click();
+        await page.getByRole('dialog').waitFor();
+        const itemType = page.getByRole('combobox', { name: 'نوع الغرض' });
+        await itemType.click();
+        await itemType.press('Home');
+        await itemType.press('Enter');
+        const sizeClass = page.getByRole('combobox', { name: 'الحجم التقريبي' });
+        await sizeClass.click();
+        await sizeClass.press('Home');
+        await sizeClass.press('Enter');
+        await page.getByRole('textbox', { name: 'الوزن التقريبي بالكيلوجرام' }).fill('1');
+        await page.getByRole('checkbox', { name: 'قابل للكسر', exact: true }).check();
+        await page.getByRole('textbox', { name: 'قيمة عرض السعر بالوحدة الصغرى' }).fill('250');
+        await page.getByRole('textbox', { name: 'عملة العرض' }).fill('YER');
+        allowNextPolicyRejection();
+        await page.getByRole('button', { name: 'حفظ التحديث' }).click();
+        await page.getByText(/تحقق من السعر وتصنيف الغرض وفق سياسة وصل لي الحالية/).waitFor();
+        await page.getByRole('checkbox', { name: 'قابل للكسر', exact: true }).uncheck();
+        await page.getByRole('button', { name: 'حفظ التحديث' }).click();
+        await row.getByText('تم التسعير').waitFor({ timeout: 30000 });
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        await row.getByRole('button', { name: 'تسعير / تحديث' }).click();
+        await page.getByText(/التصنيف المثبت وفق السياسة رقم/).waitFor();
+        assert.equal(await page.getByRole('combobox', { name: 'نوع الغرض' }).isDisabled(), true,
+          'Committed cargo classification must remain read-only during later quote edits');
+        await page.getByRole('button', { name: 'إلغاء' }).click();
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        console.log('PASS operator classified request and policy rejected fragile cargo before quote');
       }),
       await checkRole(browser, 'captain', async ({ origin, page }) => {
         await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
@@ -104,6 +204,15 @@ async function checkRole(browser, role, navigateAndWait) {
       await checkRole(browser, 'operator', async ({ origin, page }) => {
         await page.goto(`${origin}/#/logistics`, { waitUntil: 'domcontentloaded' });
         await page.getByText('طلبات وصل لي').waitFor({ timeout: 30000 });
+      }),
+      await checkRole(browser, 'customer', async ({ origin, page }) => {
+        await page.goto(`${origin}/?parcels=history&from=shopping`, { waitUntil: 'domcontentloaded' });
+        const row = page.locator('[data-testid^="parcel-history-row-"]').filter({ hasText: 'مستندات اختبار محلية' }).first();
+        await row.getByRole('button', { name: 'مراجعة عرض السعر' }).click({ timeout: 30000 });
+        await row.getByText(/سيُخصم .* من رصيدك/).waitFor();
+        await row.getByRole('button', { name: 'تأكيد الدفع من الرصيد' }).click();
+        await row.getByText('تم دفع السعر من الرصيد، بانتظار الكابتن.').waitFor({ timeout: 30000 });
+        console.log('PASS customer explicitly paid the parcel quote from the wallet');
       }),
     ];
 

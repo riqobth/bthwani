@@ -4,7 +4,7 @@ import {OfferHoursNotice} from '@bthwani/ui/offer-card';
 import {AllergenDisclosure,AllergenReadStatus,useOfferAllergens} from './OfferAllergens';
 import {ProductReportButton} from '../support/ProductReportButton';
 import {
- formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
+ parseMoneyInput,formatMoney,measurementBase,measurementInput,measurementUnit,reviewedMeasurement,
  type Session,type PublicDiscountQuote,type PublicComplement,type StorePolicyRevisions,type MeasureUnit,type MeasuredQuantity,type PublishedStore,type VariableOffer,type productClient,
 } from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui/components';
@@ -12,6 +12,9 @@ import {uuid} from 'expo';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {validPreparationNote} from '../checkout/preparation-notes';
 import {appendMeasuredPage,hasNextMeasuredPage} from '../discovery/products/measured-pagination';
+import {measuredPaymentModes,type MeasuredPayment} from '../checkout/measured-checkout';
+import {CheckoutWalletNotice} from '../finance/CheckoutWalletNotice';
+import {PaymentMethodChoice} from '../checkout/PaymentMethodChoice';
 import {StorePolicyReview,type useStorePolicyReview} from '../checkout/StorePolicyReview';
 import {acceptsOrders} from '../discovery/stores/store-search';
 import {centralMeasuredPickup,currentMeasuredPickup,defaultMeasuredPickup,measuredPickupSelection,type MeasuredPickup} from './measured-pickup';
@@ -23,8 +26,8 @@ type Reader=ReturnType<typeof productClient>;
 export function MeasuredOffers({session,discountRevision=0,policies,api,store,scope,initialCode,initialItem,busy,canCheckout,signedIn,onSubmit,onRecover,renderOfferAlert,renderInquiry,onComplement}:{
  session?:Session;scope?:string;discountRevision?:number;
  renderInquiry?:(id:number,title:string)=>ReactNode;onComplement?:(value:PublicComplement)=>void;policies:ReturnType<typeof useStorePolicyReview>;api:Reader;store:PublishedStore;initialCode?:string;initialItem?:number;renderOfferAlert?:(itemId:number)=>ReactNode;busy:boolean;canCheckout:boolean;signedIn:boolean;
- onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>boolean;
- onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number)=>void;
+ onSubmit:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number,payment?:MeasuredPayment)=>boolean;
+ onRecover:(offer:VariableOffer,measurement:MeasuredQuantity,pickup:MeasuredPickup,requestId:string,policies:StorePolicyRevisions,preparationNote?:{text:string;identityVersion:string},discount?:AutomaticDiscountReview,finalSubtotalMinor?:number,payment?:MeasuredPayment)=>void;
 }){
  const [open,setOpen]=useState(!!initialCode||!!initialItem);
  const [rows,setRows]=useState<VariableOffer[]>();
@@ -36,12 +39,17 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const [unit,setUnit]=useState<MeasureUnit>('standard');
  const [raw,setRaw]=useState('1');
  const [pickup,setPickup]=useState<MeasuredPickup>();
- const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup;policies:StorePolicyRevisions;note?:{text:string;identityVersion:string};discount?:AutomaticDiscountReview;finalSubtotalMinor?:number;quote?:PublicDiscountQuote}> ();
+ const [submitted,setSubmitted]=useState<{requestId:string;offer:VariableOffer;measurement:MeasuredQuantity;pickup:MeasuredPickup;policies:StorePolicyRevisions;note?:{text:string;identityVersion:string};discount?:AutomaticDiscountReview;finalSubtotalMinor?:number;payment:MeasuredPayment;quote?:PublicDiscountQuote}> ();
  const [noteDraft,setNoteDraft]=useState<{owner:string;values:Record<number,{text:string;identityVersion:string}>}>();
  const noteOwner=scope?`${scope}:${store.id}`:undefined;
  useEffect(()=>{setNoteDraft(current=>current?.owner===noteOwner?current:undefined);setSubmitted(undefined)},[noteOwner]);
- const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'mixed'|'agreement_gap'|'failed'}>();
+ const [payment,setPayment]=useState<{key:string;state:'wallet'|'cash'|'pickup_cash'|'pickup_choice'|'mixed'|'choice'|'agreement_gap'|'failed'}>();
  const [paymentRetry,setPaymentRetry]=useState(0);
+ const [selection,setSelection]=useState<{key:string;mode:MeasuredPayment['paymentMode']}>();
+ const [walletInput,setWalletInput]=useState('');
+ const [confirmed,setConfirmed]=useState<string>();
+ const [qualification,setQualification]=useState<{key:string;required:boolean}|{key:string;failed:true}>();
+ const [qualificationRetry,setQualificationRetry]=useState(0);
  const reading=useRef(false);
  const generation=useRef(0);
  const currentStore=useRef(store);currentStore.current=store;
@@ -90,6 +98,8 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
   return ()=>{active=false};
  },[api,store.id,paymentKey,paymentRetry,offer]);
  const paymentState=payment?.key===paymentKey?payment.state:undefined;
+ const choiceKey=offer?JSON.stringify([noteOwner,store.id,offer.itemId,offer.currency]):undefined;
+
  const branches=(store.pickupLocations??[]).filter(branch=>offer?.pickupBranchIds.includes(branch.branchId));
  const branchId=measuredPickupSelection(pickup)?.branchId;
  const pickupCurrent=currentMeasuredPickup(store,pickup);
@@ -99,7 +109,32 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
  const autoDiscount=usePublicDiscount(api,store.id,measurement?.amountMinor??null,measurement?.currency,!!measurement,scope,discountRevision,session);
  const base=offer?measurementUnit(offer.kind):'';
  const standard=offer?.kind==='mass'?'كغ':offer?.kind==='volume'?'لتر':'متر';
- const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentState==='wallet'&&policies.ready&&!noteBlocked&&autoDiscount.ready;
+ const total=autoDiscount.quote?.finalSubtotalMinor??measurement?.amountMinor;
+ const modes=measuredPaymentModes(paymentState,autoDiscount.quote?.discount?.fundingSource==='platform');
+ const selectedMode=paymentState==='wallet'||paymentState==='pickup_cash'?modes[0]:
+  selection?.key===choiceKey&&selection&&modes.includes(selection.mode)?selection.mode:undefined;
+ const cashAllowed=modes.includes('mixed');
+ const walletMinor=measurement?parseMoneyInput(walletInput,measurement.currency):null;
+ const validSplit=walletMinor!==null&&walletMinor>0&&total!==undefined&&walletMinor<total;
+ const cashSelected=selectedMode==='cash'||selectedMode==='mixed'&&validSplit;
+ const confirmationKey=cashSelected?JSON.stringify([scope,choiceKey,measurement,pickup,total,selectedMode,selectedMode==='mixed'?walletMinor:null]):undefined;
+ const qualificationKey=cashSelected&&scope&&session?scope:undefined;
+ // biome-ignore lint/correctness/useExhaustiveDependencies: retry repeats the qualification read
+ useEffect(()=>{
+  if(!qualificationKey||!session)return;
+  let active=true;
+  void api.orderQualification(session).then(value=>{if(active)setQualification({key:qualificationKey,required:value.verifiedSuccessfulOrderCount<3})},
+   ()=>{if(active)setQualification({key:qualificationKey,failed:true})});
+  return ()=>{active=false};
+ },[api,session,qualificationKey,qualificationRetry]);
+ const currentQualification=qualification?.key===qualificationKey?qualification:undefined;
+ const riskReady=!cashSelected||!!currentQualification&&'required' in currentQualification&&(!currentQualification.required||confirmed===confirmationKey);
+ const paymentValid=!!selectedMode&&modes.includes(selectedMode)&&(selectedMode!=='mixed'||validSplit);
+ const chosenPayment:MeasuredPayment={paymentMode:selectedMode??'wallet',
+  ...(selectedMode==='mixed'&&validSplit&&walletMinor!==null?{walletMinor}:{}),
+  ...(cashSelected&&currentQualification&&'required' in currentQualification&&currentQualification.required&&confirmed===confirmationKey?{riskConfirmed:true}:{})};
+ const canSubmit=!!measurement&&!!offer&&offer.orderingHoursOpen!==false&&store.pickupEnabled&&acceptsOrders(store)&&signedIn&&!!scope&&canCheckout&&!busy&&paymentValid&&riskReady&&policies.ready&&!noteBlocked&&autoDiscount.ready;
+
  async function more(){
   const last=rows?.at(-1);
   if(reading.current||!last)return;
@@ -125,10 +160,10 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
   setRaw(measurementInput(amount,next));setUnit(next);
  }
  function submit(){
-  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note,submitted.discount,submitted.finalSubtotalMinor);return}
+  if(submitted){if(!busy&&canCheckout&&acceptsOrders(store))onSubmit(submitted.offer,submitted.measurement,submitted.pickup,submitted.requestId,submitted.policies,submitted.note,submitted.discount,submitted.finalSubtotalMinor,submitted.payment);return}
   if(!canSubmit||!offer||!measurement||!pickup||!policies.revisions)return;
-  const intent={requestId:uuid.v4(),offer,measurement,pickup,policies:policies.revisions,note:note?.text.trim()?{...note,text:note.text.trim()}:undefined,discount:autoDiscount.quote?discountReview(autoDiscount.quote):undefined,finalSubtotalMinor:autoDiscount.quote?.finalSubtotalMinor,quote:autoDiscount.quote};
-  if(onSubmit(offer,measurement,pickup,intent.requestId,intent.policies,intent.note,intent.discount,intent.finalSubtotalMinor))setSubmitted(intent);
+  const intent={requestId:uuid.v4(),offer,measurement,pickup,policies:policies.revisions,note:note?.text.trim()?{...note,text:note.text.trim()}:undefined,discount:autoDiscount.quote?discountReview(autoDiscount.quote):undefined,finalSubtotalMinor:autoDiscount.quote?.finalSubtotalMinor,payment:chosenPayment,quote:autoDiscount.quote};
+  if(onSubmit(offer,measurement,pickup,intent.requestId,intent.policies,intent.note,intent.discount,intent.finalSubtotalMinor,intent.payment))setSubmitted(intent);
  }
  return <Stack gap="sm" testID="measured-offers">
   <Button variant="secondary" expanded={open} disabled={busy||!!submitted} onPress={()=>setOpen(v=>!v)}>المنتجات بالقياس المتغير</Button>
@@ -191,10 +226,37 @@ export function MeasuredOffers({session,discountRevision=0,policies,api,store,sc
      !pickup?<Body role="status" color="warning">اختر موقع استلام متاحًا.</Body>:null}
     {!signedIn?<Body color="muted">سجّل الدخول لتأكيد طلب القياس.</Body>:null}
     {!paymentState?<Body role="status" color="muted">جارٍ التحقق من أهلية الدفع.</Body>:
-     paymentState!=='wallet'?<Stack gap="xs">
-      <Body role="alert" color="warning">{paymentState==='failed'?'تعذر التحقق من أهلية الدفع.':'الدفع بالمحفظة غير متاح لهذا العرض حاليًا.'}</Body>
+     paymentState!=='wallet'&&paymentState!=='choice'&&paymentState!=='pickup_choice'&&paymentState!=='pickup_cash'?<Stack gap="xs">
+      <Body role="alert" color="warning">{paymentState==='failed'?'تعذر التحقق من أهلية الدفع.':'الدفع غير متاح لهذا العرض حاليًا.'}</Body>
       <Button variant="secondary" disabled={busy} onPress={()=>{setPayment(undefined);setPaymentRetry(n=>n+1)}}>إعادة التحقق من الدفع</Button>
-     </Stack>:<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>}
+     </Stack>:paymentState==='wallet'?<Body color="muted">طريقة الدفع المتاحة لهذا الطلب هي المحفظة.</Body>:
+      paymentState==='pickup_cash'?<Body role="status">{modes.length?'الدفع نقدًا للمتجر عند الاستلام.':'طريقة الدفع لا تتوافق مع العرض الممول.'}</Body>:<Stack gap="xs">
+       <Body emphasis="strong">طريقة الدفع</Body>
+       {modes.map(mode=>
+        <PaymentMethodChoice key={mode} label={mode==='cash'?'الدفع نقدًا عند الاستلام':mode==='mixed'?'المحفظة والنقد':'المحفظة'}
+         shortLabel={mode==='cash'?'كاش':mode==='mixed'?'مختلط':'المحفظة'} compact={false} selected={selectedMode===mode}
+         disabled={busy||!!submitted} onPress={()=>{if(choiceKey)setSelection({key:choiceKey,mode});setConfirmed(undefined)}}/>)}
+      </Stack>}
+    {selectedMode==='mixed'&&cashAllowed&&measurement?<Stack gap="xs">
+     <Field label="المبلغ من المحفظة" value={walletInput} keyboardType="decimal-pad" disabled={busy||!!submitted}
+      onChangeText={value=>{setWalletInput(value);setConfirmed(undefined)}}/>
+     {validSplit&&walletMinor!==null&&total!==undefined?<Body>المتبقي للمتجر عند الاستلام · {formatMoney(total-walletMinor,measurement.currency)}</Body>:
+      <Body color="muted">أدخل مبلغًا من المحفظة أقل من إجمالي الطلب.</Body>}
+    </Stack>:null}
+    {(selectedMode==='wallet'||selectedMode==='mixed'&&validSplit)&&measurement&&session&&
+     (selectedMode==='mixed'?walletMinor!==null&&walletMinor>0:total!==undefined&&total>0)?
+      <CheckoutWalletNotice client={api} session={session} currency={measurement.currency}
+       amount={selectedMode==='mixed'&&walletMinor!==null?walletMinor:total??0}/>:null}
+    {cashSelected?<Stack gap="xs">
+     {!currentQualification?<Body role="status" color="muted">جارٍ التحقق من متطلبات تأكيد النقد…</Body>:
+      'failed' in currentQualification?<><Body role="alert" color="warning">تعذر التحقق من متطلبات التأكيد.</Body>
+       <Button variant="secondary" onPress={()=>{setQualification(undefined);setQualificationRetry(n=>n+1)}}>إعادة التحقق</Button></>:
+      currentQualification.required?<>
+       <Body color="muted">أكّد المبلغ النقدي المستحق للمتجر عند الاستلام.</Body>
+       {confirmed===confirmationKey?<Body role="status" color="success">تم تأكيد تفاصيل الدفع النقدي.</Body>:
+        <Button variant="secondary" disabled={busy||!!submitted} onPress={()=>setConfirmed(confirmationKey)}>أؤكد تفاصيل الطلب النقدي</Button>}
+      </>:null}
+    </Stack>:null}
     {!store.pickupEnabled?<Body role="alert" color="warning">الاستلام من المتجر غير متاح حاليًا.</Body>:null}
     {!acceptsOrders(store)?<Body role="alert" color="warning">المتجر لا يستقبل الطلبات حاليًا.</Body>:null}
     {signedIn&&!submitted?<StorePolicyReview review={policies}/>:null}

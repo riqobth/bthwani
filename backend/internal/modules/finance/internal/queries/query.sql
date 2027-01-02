@@ -428,6 +428,26 @@ SELECT finance.read_captain_cod_discrepancy(sqlc.arg(subject)::uuid,sqlc.arg(tar
 -- name: ListOperatorCodDiscrepancies :one
 SELECT finance.list_operator_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
 
+-- name: ListSubscriptionFeatureEntitlements :one
+SELECT finance.list_subscription_feature_entitlements(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint
+)::jsonb AS result;
+
+-- name: UpsertSubscriptionFeatureEntitlement :one
+SELECT finance.upsert_subscription_feature_entitlement(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(subscription_id)::bigint,
+    sqlc.arg(feature_code)::text,
+    sqlc.arg(kind)::text,
+    sqlc.arg(available)::boolean,
+    sqlc.narg(free_quota)::bigint,
+    sqlc.arg(used_count)::bigint,
+    sqlc.narg(overage_rate_bps)::integer,
+    sqlc.narg(overage_unit_minor)::bigint,
+    sqlc.narg(overage_currency)::text
+)::jsonb AS result;
+
 -- name: ListCaptainCodDiscrepancies :one
 SELECT finance.list_captain_cod_discrepancies(sqlc.arg(subject)::uuid,sqlc.narg(before_order)::bigint)::jsonb AS result;
 
@@ -514,3 +534,20 @@ SELECT finance.operator_synthetic_delivery_budget(sqlc.arg(subject)::uuid);
 -- name: SetOperatorSyntheticDeliveryFunding :one
 SELECT finance.set_synthetic_delivery_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(expected)::integer,sqlc.arg(cap)::bigint);
+
+-- name: ReadShoppingPaymentPolicy :one
+SELECT finance.shopping_policy(sqlc.arg(subject)::uuid)::jsonb AS policy;
+
+-- name: PublishShoppingPaymentPolicy :one
+SELECT finance.publish_shopping_policy(sqlc.arg(subject)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(bps)::integer,sqlc.arg(key)::uuid)::jsonb AS policy;
+
+-- name: ClearShoppingDelivery :one
+SELECT finance.clear_shopping_delivery(sqlc.arg(subject)::uuid,sqlc.arg(evidence)::bigint)::jsonb AS receipt;
+
+-- name: MerchantPickupCommissionBalances :one
+SELECT finance.merchant_pickup_commission_balances(sqlc.arg(subject)::uuid)::jsonb AS balances;
+
+-- name: RemitMerchantPickupCommission :one
+SELECT finance.remit_owned_pickup_commission(sqlc.arg(subject)::uuid,sqlc.arg(currency)::text,
+ sqlc.arg(amount)::bigint,sqlc.arg(request_id)::uuid)::bigint AS entry_id;

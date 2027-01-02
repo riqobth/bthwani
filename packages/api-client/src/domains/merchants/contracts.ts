@@ -30,6 +30,7 @@ export type DiscoveryCategoryCreate=Omit<components['schemas']['DiscoveryCategor
 export type DiscoveryCategoryUpdate=Omit<components['schemas']['DiscoveryCategoryUpdate'],'icon'>&{icon:DiscoveryCategoryIcon};
 export type DiscoveryCategoryOrder=components['schemas']['DiscoveryCategoryOrder'];
 export type StoreCategoryAssignment=components['schemas']['StoreCategoryAssignment'];
+export type StoreReservationCategoryAssignment=components['schemas']['StoreReservationCategoryAssignment'];
 export type DiscoveryDestination=components['schemas']['DiscoveryDestination'];
 
 export type StoreDiscoveryPoint=components['schemas']['StoreDiscoveryPoint'];

@@ -48,7 +48,7 @@ export function useDiscoveryFavoritePage(client:Client,session:Session|undefined
  return {saved:current?.saved,failed:current?.saved===null||!!(writeFailure&&writeFailure.scope===scope&&writeFailure.session===session),retry,toggle,isPending:(id:number)=>pending.has(`${scope}:${id}`)};
 }
 
-export function FavoriteButton({client,session,id,compact=false,onSignIn}:{client:Client;session:Session|undefined;id:number;compact?:boolean;onSignIn:()=>void}){
+export function FavoriteButton({client,session,id,compact=false,hero=false,onSignIn}:{client:Client;session:Session|undefined;id:number;compact?:boolean;hero?:boolean;onSignIn:()=>void}){
  const theme=useDesignTheme();
  const [saved,setSaved]=useState<boolean>();
  const [error,setError]=useState('');
@@ -74,8 +74,8 @@ export function FavoriteButton({client,session,id,compact=false,onSignIn}:{clien
  return <Stack gap="xs">
   {!session||saved!==undefined?(compact?<Pressable accessibilityRole="button" accessibilityLabel={saved?'إزالة من المفضلة':'حفظ في المفضلة'}
    accessibilityState={{selected:saved,disabled:busy}} disabled={busy} onPress={()=>void change()}
-   style={{width:44,height:44,borderRadius:12,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
-   <Feather name="heart" size={22} color={saved?theme.action:theme.accent}/>
+   style={{width:hero?38:44,height:hero?38:44,borderRadius:hero?999:12,backgroundColor:hero?(saved?theme.storeAccent:theme.onBrandOverlay):theme.tint,alignItems:'center',justifyContent:'center'}}>
+   <Feather name="heart" size={hero?18:22} color={hero?theme.onBrand:saved?theme.action:theme.accent}/>
   </Pressable>:<Button variant="secondary" selected={saved??false} disabled={busy} onPress={()=>void change()}>{saved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>):null}
   {error?<Banner tone="warning">{error}</Banner>:null}
   {error?<Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button>:null}

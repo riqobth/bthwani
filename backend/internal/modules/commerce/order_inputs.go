@@ -42,7 +42,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeStrictObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items", "expectedTotalMinor"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift", "automaticDiscountReview", "quantityDiscountFingerprint"})
+		[]string{"onTheWayRequest", "handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "centralPickup", "couponCode", "paymentMode", "walletMinor", "riskConfirmed", "savedAddressId", "campaignId", "storePolicyRevisions", "draftToken", "deliveryThresholdReview", "gift", "automaticDiscountReview", "quantityDiscountFingerprint"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -52,6 +52,13 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	rawItems, okI := fields["items"].([]any)
 	if !okR || !validRequest || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["onTheWayRequest"]; found {
+		request, valid := raw.(string)
+		if !valid || request == "" || !httpapi.ValidTextField(request, 300) {
+			return out, nil, nil, false
+		}
+		out.OnTheWayRequest = &request
 	}
 	if raw, found := fields["gift"]; found {
 		gift, ok := raw.(map[string]any)
@@ -216,6 +223,10 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
 	}
+	if out.OnTheWayRequest != nil && (out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
+		out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani) {
+		return out, nil, nil, false
+	}
 	if raw, found := fields["riskConfirmed"]; found {
 		confirmed, ok := raw.(bool)
 		if !ok || (confirmed && fields["paymentMode"] != "cash" && fields["paymentMode"] != "mixed") {
@@ -226,7 +237,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if raw, found := fields["paymentMode"]; found {
 		value, ok := raw.(string)
 		mode := httpapi.CreateOrderInputPaymentMode(value)
-		if !ok || !mode.Valid() || ((mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
+		pickupCash := (mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
+			out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodPickup && out.DeliverySource == nil
+		if !ok || !mode.Valid() || (!pickupCash && (mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
 			(out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
 				out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani)) {
 			return out, nil, nil, false
@@ -352,7 +365,6 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 
 	if items[0].MeasuredQuantity != nil && (out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup ||
 		out.CouponCode != nil || out.DeliverySource != nil || out.DeliveryDestination != nil || out.SavedAddressId != nil ||
-		out.RiskConfirmed != nil || out.PaymentMode != nil && *out.PaymentMode != httpapi.CreateOrderInputPaymentModeWallet ||
 		(out.PickupSelection == nil) == (out.CentralPickup == nil)) {
 		return out, nil, nil, false
 	}
@@ -364,6 +376,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		AutomaticDiscountReview:     out.AutomaticDiscountReview,
 		QuantityDiscountFingerprint: out.QuantityDiscountFingerprint,
 		Gift:                        out.Gift,
+		OnTheWayRequest:             out.OnTheWayRequest,
 		DeliveryThresholdReview:     out.DeliveryThresholdReview,
 		ExpectedTotalMinor:          out.ExpectedTotalMinor,
 		StorePolicyRevisions:        out.StorePolicyRevisions,

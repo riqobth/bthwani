@@ -28,7 +28,7 @@ function createRequestId(): string {
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    throw new Error('Secure random generator is unavailable');
   }
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
@@ -50,6 +50,7 @@ export function CaptainJoinScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
+  const [service,setService]=useState<'delivery'|'passenger'>('delivery');
   const [vehicleType, setVehicleType] = useState<CaptainJoinVehicleType>('motorcycle');
   const [experienceNote, setExperienceNote] = useState('');
   const [purposeAcknowledged, setPurposeAcknowledged] = useState(false);
@@ -76,6 +77,7 @@ export function CaptainJoinScreen() {
         phone: phone.trim(),
         city: city.trim(),
         vehicleType,
+        requestedService:service,
         ...(experienceNote.trim() ? {experienceNote: experienceNote.trim()} : {}),
         purposeAcknowledged: true,
       });
@@ -181,12 +183,21 @@ export function CaptainJoinScreen() {
             />
 
             <Stack gap="xs">
+              <Body emphasis="strong">النشاط المطلوب</Body>
+              <Row gap="xs" flexWrap="wrap">
+                {([['delivery','التوصيل والتسوق'],['passenger','نقل الركاب']] as const).map(([value,label])=>
+                  <Button key={value} compact selected={service===value} variant={service===value?'primary':'secondary'}
+                    disabled={busy} onPress={()=>{setService(value);if(value==='delivery')setVehicleType('motorcycle')}}>{label}</Button>)}
+              </Row>
+            </Stack>
+            <Stack gap="xs">
               <Body emphasis="strong">نوع المركبة</Body>
               <Row gap="xs" flexWrap="wrap">
-                {vehicleOptions.map(option => (
+                {vehicleOptions.filter(option=>service==='passenger'||option.value==='motorcycle').map(option => (
                   <Button
                     key={option.value}
                     compact
+                    selected={vehicleType === option.value}
                     variant={vehicleType === option.value ? 'primary' : 'secondary'}
                     disabled={busy}
                     onPress={() => setVehicleType(option.value)}>
@@ -206,11 +217,12 @@ export function CaptainJoinScreen() {
             />
 
             <Button
-              variant={purposeAcknowledged ? 'secondary' : 'ghost'}
+              variant={purposeAcknowledged ? 'tonal' : 'secondary'}
+              selected={purposeAcknowledged}
               disabled={busy}
               onPress={() => setPurposeAcknowledged(prev => !prev)}>
               {purposeAcknowledged
-                ? '✓ أوافق على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'
+                ? 'تمت الموافقة على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'
                 : 'أوافق على استخدام هذه البيانات لمراجعة طلب الانضمام والتواصل معي'}
             </Button>
 

@@ -54,7 +54,7 @@ func parseShoppingEvidence(raw []byte, before *int64, policyOnly bool) (httpapi.
 			len(item.Currency) != 3 || item.Currency[0] < 'A' || item.Currency[0] > 'Z' ||
 			item.Currency[1] < 'A' || item.Currency[1] > 'Z' || item.Currency[2] < 'A' || item.Currency[2] > 'Z' ||
 			item.ProductMinor < 1 ||
-			!((item.Outcome == httpapi.ShoppingFinanceEvidenceOutcomeDelivered && item.SettlementState == httpapi.PolicyRequired) ||
+			!((item.Outcome == httpapi.ShoppingFinanceEvidenceOutcomeDelivered && (item.SettlementState == httpapi.PolicyRequired || item.SettlementState == httpapi.ClearingRecorded)) ||
 				(item.Outcome == httpapi.ShoppingFinanceEvidenceOutcomeReturned && item.SettlementState == httpapi.NotDelivered)) {
 			return page, false
 		}

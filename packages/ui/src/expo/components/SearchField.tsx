@@ -11,12 +11,13 @@ type SearchFieldProps={
  placeholder?:string;
  value:string;
  onChangeText:(value:string)=>void;
+ onSubmitEditing?:(value:string)=>void;
  disabled?:boolean;
  keyboardType?:KeyboardTypeOptions;
  clearLabel?:string;
 };
 
-export function SearchField({label,accessibilityLabel,placeholder,value,onChangeText,disabled=false,keyboardType,clearLabel='مسح البحث'}:SearchFieldProps){
+export function SearchField({label,accessibilityLabel,placeholder,value,onChangeText,onSubmitEditing,disabled=false,keyboardType,clearLabel='مسح البحث'}:SearchFieldProps){
  const theme=useDesignTheme(),{scheme}=useDesignAppearance(),typography=useDesignTypography();
  const [focused,setFocused]=useState(false);
  const inputRef=useRef<TextInputRef>(null);
@@ -26,21 +27,21 @@ export function SearchField({label,accessibilityLabel,placeholder,value,onChange
  return <View style={{gap:spacing.xs}}>
   {label?<Text style={[typography('strong'),{color:theme.text}]}>{label}</Text>:null}
   <View style={{flexDirection:'row',alignItems:'center',gap:spacing.xs,
-   minHeight:controlMetrics.minHeight,paddingHorizontal:spacing.sm,borderRadius:radii.card,
-   borderWidth:focused?controlMetrics.borderWidth:1,borderColor:focused?theme.focus:theme.controlBorder,
+   minHeight:controlMetrics.minHeight,paddingHorizontal:spacing.sm,borderRadius:radii.control,
+   borderWidth:focused?2:1,borderColor:focused?theme.focus:theme.border,
    backgroundColor:disabled?theme.disabled:theme.surface}}>
    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{paddingHorizontal:spacing.xs}}>
     <Feather name="search" size={20} color={disabled?theme.disabledText:theme.accent}/>
    </View>
-   <View style={{flex:1,minWidth:0}}>
+   <View style={{flex:1,minWidth:0,justifyContent:'center'}}>
     <Host matchContents={{vertical:true}} style={{width:'100%'}} ignoreSafeArea="all"
      colorScheme={scheme} seedColor={theme.accent} layoutDirection="rightToLeft">
-     <TextInput ref={inputRef} value={text} onChangeText={onChangeText} placeholder={placeholder}
+     <TextInput ref={inputRef} value={text} onChangeText={onChangeText} onSubmitEditing={onSubmitEditing} placeholder={placeholder}
       accessibilityLabel={accessibilityLabel??label} editable={!disabled} keyboardType={keyboardType}
       returnKeyType="search" placeholderTextColor={theme.muted} cursorColor={theme.focus}
       textAlign={Platform.OS==='ios'?'left':'right'}
       onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-      style={{width:'100%',height:Platform.OS==='web'?44:controlMetrics.minHeight,
+      style={{width:'100%',height:Platform.OS==='web'?44:40,
        paddingHorizontal:spacing.xs,borderWidth:0,backgroundColor:'transparent'}}
       textStyle={{...typography('body'),color:disabled?theme.disabledText:theme.text}}/>
     </Host>

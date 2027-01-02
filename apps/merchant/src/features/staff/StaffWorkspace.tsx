@@ -5,6 +5,8 @@ import { Body, Button, Row, SectionTitle, Stack } from "@bthwani/ui/components";
 import { StorePreparationEstimatePanel } from "../stores/preparation/StorePreparationEstimatePanel";
 import { StaffCatalogWorkspace } from "./StaffCatalogWorkspace";
 import { StaffOrdersWorkspace } from "./StaffOrdersWorkspace";
+import { MerchantReservationsPanel } from "../reservations/MerchantReservationsPanel";
+import { StoreEmployeesPanel } from "../employees/StoreEmployeesPanel";
 
 export function StaffWorkspace({
   client,
@@ -13,6 +15,8 @@ export function StaffWorkspace({
   access,
   onRefresh,
   busy,
+  reservationEligible = false,
+  shoppingEnabled = true,
 }: {
   client: ReturnType<typeof productClient>;
   session: Session;
@@ -20,14 +24,19 @@ export function StaffWorkspace({
   access: "owner" | "manager" | "orders" | "catalog" | undefined;
   onRefresh: () => void;
   busy: boolean;
+  reservationEligible?: boolean;
+  shoppingEnabled?: boolean;
 }) {
-  const [section, setSection] = useState<"preparation" | "catalog" | "orders">(
+  const [section, setSection] = useState<"preparation" | "catalog" | "orders" | "reservations" | "employees">(
     access === "manager"
-      ? "preparation"
+      ? !shoppingEnabled && reservationEligible
+        ? "reservations"
+        : "preparation"
       : access === "catalog"
         ? "catalog"
         : "orders",
   );
+  const activeSection = section;
   return (
     <Stack
       gap="lg"
@@ -46,37 +55,52 @@ export function StaffWorkspace({
       </Body>
       {access === "manager" ? (
         <Row gap="sm" flexWrap="wrap">
+          {shoppingEnabled ? (
+            <>
+              <Button
+                selected={activeSection === "preparation"}
+                variant={activeSection === "preparation" ? "tonal" : "secondary"}
+                onPress={() => setSection("preparation")}
+              >
+                تقدير التجهيز
+              </Button>
+              <Button
+                selected={activeSection === "catalog"}
+                variant={activeSection === "catalog" ? "tonal" : "secondary"}
+                onPress={() => setSection("catalog")}
+              >
+                المنتجات
+              </Button>
+            </>
+          ) : null}
           <Button
-            selected={section === "preparation"}
-            variant={section === "preparation" ? "tonal" : "secondary"}
-            onPress={() => setSection("preparation")}
-          >
-            تقدير التجهيز
-          </Button>
-          <Button
-            selected={section === "orders"}
-            variant={section === "orders" ? "tonal" : "secondary"}
+            selected={activeSection === "orders"}
+            variant={activeSection === "orders" ? "tonal" : "secondary"}
             onPress={() => setSection("orders")}
           >
             الطلبات
           </Button>
+          {reservationEligible ? <Button
+            selected={activeSection === "reservations"}
+            variant={activeSection === "reservations" ? "tonal" : "secondary"}
+            onPress={() => setSection("reservations")}
+          >العروض والحجوزات</Button> : null}
           <Button
-            selected={section === "catalog"}
-            variant={section === "catalog" ? "tonal" : "secondary"}
-            onPress={() => setSection("catalog")}
-          >
-            المنتجات
-          </Button>
+            selected={activeSection === "employees"}
+            variant={activeSection === "employees" ? "tonal" : "secondary"}
+            onPress={() => setSection("employees")}
+          >سجل الموظفين</Button>
         </Row>
       ) : null}
-      {section === "preparation" && access === "manager" ? (
+      {activeSection === "preparation" && access === "manager" && shoppingEnabled ? (
         <StorePreparationEstimatePanel
           client={client}
           session={session}
           storeId={store.id}
         />
       ) : null}
-      {section === "catalog" &&
+      {activeSection === "catalog" &&
+      shoppingEnabled &&
       (access === "manager" || access === "catalog") ? (
         <StaffCatalogWorkspace
           client={client}
@@ -85,13 +109,19 @@ export function StaffWorkspace({
           onDenied={onRefresh}
         />
       ) : null}
-      {section === "orders" && (access === "manager" || access === "orders") ? (
+      {activeSection === "orders" && (access === "manager" || access === "orders") ? (
         <StaffOrdersWorkspace
           client={client}
           session={session}
           storeId={store.id}
           onDenied={onRefresh}
         />
+      ) : null}
+      {activeSection === "reservations" && access === "manager" && reservationEligible ? (
+        <MerchantReservationsPanel client={client} session={session} storeId={store.id} disabled={busy}/>
+      ) : null}
+      {activeSection === "employees" && access === "manager" ? (
+        <StoreEmployeesPanel client={client} session={session} storeId={store.id} disabled={busy} />
       ) : null}
       <Button variant="secondary" disabled={busy} onPress={onRefresh}>
         تحديث صلاحيات المتاجر

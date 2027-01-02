@@ -8,8 +8,8 @@ DECLARE
 BEGIN
  INSERT INTO identity.people(id) OVERRIDING SYSTEM VALUE VALUES(938001),(938002),(938003),(938004);
  INSERT INTO identity.identity_links(provider_subject,person_id) VALUES(customer,938002),(captain,938003),(other,938004);
- INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until)
-  VALUES(938003,true,1,clock_timestamp()+interval '10 minutes');
+ INSERT INTO fulfillment.captains(person_id,active,availability_revision,available_until,service)
+  VALUES(938003,true,1,clock_timestamp()+interval '10 minutes','passenger');
  INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
   VALUES(938010,'YE','Ride fee verification',true,1,938001);
  INSERT INTO geography.service_areas(id,city_id,name,active,revision,created_by) OVERRIDING SYSTEM VALUE

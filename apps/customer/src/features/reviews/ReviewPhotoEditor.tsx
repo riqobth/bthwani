@@ -17,7 +17,7 @@ export function ReviewPhotoEditor({client,session,id,productId,allowUpload,disab
  async function pick(){
   if(disabled||busy||intent)return;setBusy(true);setError('');
   try{const image=await pickReviewImage();if(image){setSelected(image);setConfirm(false);setPreview(undefined)}}
-  catch{setError('اختر صورة JPEG أو PNG بحجم لا يتجاوز 1 ميغابايت.')}
+  catch{setError('اختر صورة JPEG أو PNG بحجم لا يتجاوز 5 ميغابايت.')}
   finally{setBusy(false)}
  }
  async function send(action:CustomerProductReviewPhotoCommand['action']){
@@ -44,7 +44,7 @@ export function ReviewPhotoEditor({client,session,id,productId,allowUpload,disab
  }
  if(!photo)return <Stack gap="xs">
   {error?<Body role="alert">{error}</Body>:null}
-  <Button variant="ghost" onPress={()=>{setError('');setVersion(n=>n+1)}}>تحديث صورة المراجعة</Button>
+  <Button compact variant="secondary" onPress={()=>{setError('');setVersion(n=>n+1)}}>تحديث صورة المراجعة</Button>
  </Stack>;
  return <Stack gap="sm" testID="review-photo-editor">
   <Body emphasis="strong">صورة المراجعة الاختيارية</Body>
@@ -53,17 +53,17 @@ export function ReviewPhotoEditor({client,session,id,productId,allowUpload,disab
   {selected?<><MediaImage base64={selected.base64} mediaType={selected.mediaType} label="معاينة الصورة المختارة"/>
    {productId!==undefined?<Body>بإرسال الصورة توافق على نشرها بعد مراجعة المشغل.</Body>:null}
    <Button disabled={disabled||busy||!!intent} onPress={()=>void send('upload')}>{productId===undefined?'إرسال الصورة للمراجعة':'الموافقة وإرسال الصورة للمراجعة'}</Button>
-   {!intent?<Button variant="ghost" onPress={()=>setSelected(undefined)}>إلغاء الاختيار</Button>:null}</>:null}
-  {preview?<><MediaImage base64={preview} label="معاينة صورة المراجعة"/><Button variant="ghost" onPress={()=>setPreview(undefined)}>إغلاق المعاينة</Button></>:null}
+   {!intent?<Button compact variant="secondary" onPress={()=>setSelected(undefined)}>إلغاء الاختيار</Button>:null}</>:null}
+  {preview?<><MediaImage base64={preview} label="معاينة صورة المراجعة"/><Button variant="secondary" onPress={()=>setPreview(undefined)}>إغلاق المعاينة</Button></>:null}
   {intent?<Button disabled={disabled||busy} onPress={()=>void send(intent.action)}>إعادة محاولة الإجراء نفسه</Button>:<>
    {allowUpload?<Button variant="secondary" disabled={disabled||busy} onPress={()=>void pick()}>{photo.candidate?'اختيار صورة بديلة':'اختيار صورة'}</Button>:null}
-   {photo.candidate?<><Button variant="ghost" disabled={disabled||busy} onPress={()=>void show('candidate')}>عرض الصورة المرسلة</Button>
-    <Button variant="ghost" disabled={disabled||busy} onPress={()=>void send('discard')}>سحب الصورة المعلقة</Button></>:null}
-   {photo.published?<><Button variant="ghost" disabled={disabled||busy} onPress={()=>void show('published')}>عرض الصورة المنشورة</Button>
+   {photo.candidate?<><Button compact variant="secondary" disabled={disabled||busy} onPress={()=>void show('candidate')}>عرض الصورة المرسلة</Button>
+    <Button variant="secondary" disabled={disabled||busy} onPress={()=>void send('discard')}>سحب الصورة المعلقة</Button></>:null}
+   {photo.published?<><Button variant="secondary" disabled={disabled||busy} onPress={()=>void show('published')}>عرض الصورة المنشورة</Button>
     {confirm?<Button variant="danger" disabled={disabled||busy} onPress={()=>void send('remove')}>تأكيد إزالة الصورة المنشورة</Button>:
-     <Button variant="ghost" disabled={disabled||busy} onPress={()=>setConfirm(true)}>إزالة الصورة المنشورة</Button>}
-    {confirm?<Button variant="ghost" onPress={()=>setConfirm(false)}>إلغاء الإزالة</Button>:null}</>:null}
+     <Button compact variant="secondary" disabled={disabled||busy} onPress={()=>setConfirm(true)}>إزالة الصورة المنشورة</Button>}
+    {confirm?<Button variant="secondary" onPress={()=>setConfirm(false)}>إلغاء الإزالة</Button>:null}</>:null}
   </>}
-  {!intent?<Button variant="ghost" disabled={disabled||busy} onPress={()=>{setError('');setVersion(n=>n+1)}}>تحديث صورة المراجعة</Button>:null}
+  {!intent?<Button compact variant="secondary" disabled={disabled||busy} onPress={()=>{setError('');setVersion(n=>n+1)}}>تحديث صورة المراجعة</Button>:null}
  </Stack>;
 }

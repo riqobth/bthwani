@@ -138,6 +138,10 @@ test("order and monitor payment splits enforce the same total and currency", () 
     totalMinor: 100, revision: "1", createdAt: "2026-01-01T00:00:00Z",
     handoverMethod: "delivery", deliverySource: "bthwani", paymentSplit: split };
   assert.equal(validOperatorOrderMonitorPage({ items: [row], more: false }, {}), true);
+  const pickup = { ...row, handoverMethod: "pickup" };
+  delete pickup.deliverySource;
+  assert.equal(validOperatorOrderMonitorPage({ items: [pickup], more: false }, {}), true);
+  assert.equal(validOperatorOrderMonitorPage({ items: [{ ...pickup, deliverySource: "bthwani" }], more: false }, {}), false);
   assert.equal(validOperatorOrderMonitorPage({ items: [{ ...row, totalMinor: 101 }], more: false }, {}), false);
 });
 
@@ -161,6 +165,14 @@ test("mixed return evidence preserves and validates the original payment shares"
   };
   const page = { items: [row], more: false };
   assert.deepEqual(parseReturnPaymentEvidence(page), page);
+  const preview = { amountMinor: 200, walletMinor: 125, cashMinor: 75 };
+  const withPreview = { ...page, items: [{ ...row, refundAllocationPreview: preview }] };
+  assert.deepEqual(parseReturnPaymentEvidence(withPreview), withPreview);
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
+    refundAllocationPreview: { ...preview, walletMinor: 124, cashMinor: 76 } }] }));
+  invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row, paymentState: "held",
+    settlementEntryId: null, refundAllocationPreview: preview }] }));
+
   invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,
     paymentAllocation: { ...row.paymentAllocation, cashMinor: 151 } }] }));
   invalid(() => parseReturnPaymentEvidence({ ...page, items: [{ ...row,

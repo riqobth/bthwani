@@ -7,6 +7,7 @@ import type { ProductClient as Client } from '@bthwani/api-client';
 import {Body,Button,SectionTitle,} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 import {CustomerNavigation,type CustomerPage} from './CustomerNavigation';
+import type {CustomerServiceKey} from './customer-service-selection';
 import {serviceCities,visibleBrowsingLocation,type BrowsingLocation} from './browsing-location';
 
 type LocationRead={
@@ -14,9 +15,10 @@ type LocationRead={
  areas:ActiveServiceArea[]|null;addresses:CustomerAddress[]|null;
 };
 
-export function CustomerBrowsingHeader({client,session,scope,page,cartCount,location,onChange,accountSectionOpen}:{
+export function CustomerBrowsingHeader({client,session,scope,page,cartCount,currentService,onSelectService,location,onChange,accountSectionOpen,mapBackground=false}:{
  client:Client;session:Session|undefined;scope:string|undefined;page:CustomerPage;cartCount:number;
- location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;
+ currentService:CustomerServiceKey;onSelectService:(service:CustomerServiceKey)=>void;
+ location:BrowsingLocation|null;onChange:(location:BrowsingLocation|null)=>void;accountSectionOpen?:boolean;mapBackground?:boolean;
 }){
  const theme=useDesignTheme();
  const notifications=useCustomerNotifications(client,session,scope);
@@ -53,14 +55,16 @@ export function CustomerBrowsingHeader({client,session,scope,page,cartCount,loca
  },[location,session,scope,open,current,onChange]);
  function choose(next:BrowsingLocation|null){
   onChange(next);setOpen(false);
-  if(page!=='account')router.replace({pathname:'/',params:{browse:'1'}});
+  if(page!=='account'&&page!=='home')router.replace({pathname:'/',params:{browse:'1'}});
  }
  const label=selected?
   selected.city?`${selected.city.cityName} · كل مناطق التوصيل`:
    selected.address?`${selected.address.label} · ${selected.area.cityName}`:
     `${selected.area.cityName} · ${selected.area.serviceAreaName}`:'اختر الموقع';
  return <>
-  <CustomerNavigation page={page} cartCount={cartCount} notificationCount={notifications?.offerCount??0} operationalNotifications={notifications?.operational??false} locationLabel={label} accountSectionOpen={accountSectionOpen}
+  <CustomerNavigation page={page} cartCount={cartCount} currentService={currentService} onSelectService={onSelectService}
+   notificationCount={notifications?.offerCount??0} operationalNotifications={notifications?.operational??false} locationLabel={label} accountSectionOpen={accountSectionOpen}
+   showBrowsingLocation={currentService==='shopping'} mapBackground={mapBackground}
    onOpenLocation={()=>{setNotice('');setAttempt(n=>n+1);setOpen(true)}}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
    <View style={{flex:1,backgroundColor:theme.overlay,alignItems:'center',justifyContent:'center',padding:16}}>

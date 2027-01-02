@@ -5,15 +5,23 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/riqobth/bthwani/backend/internal/modules/content/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 func (a Content) ListPublicBannerPage(w http.ResponseWriter, r *http.Request, p httpapi.ListPublicBannerPageParams) {
 	before := int64(0)
 	query := r.URL.Query()
-	if len(query) > 1 || (len(query) == 1 && len(query["before"]) != 1) {
+	if len(query) < 1 || len(query) > 2 || len(query["placement"]) != 1 || query.Get("placement") != string(p.Placement) || !validBannerPlacement(p.Placement) ||
+		(query.Get("before") != "" && len(query["before"]) != 1) {
 		httpapi.WriteError(w, 400)
 		return
+	}
+	for key := range query {
+		if key != "placement" && key != "before" {
+			httpapi.WriteError(w, 400)
+			return
+		}
 	}
 	if p.Before != nil {
 		before = *p.Before
@@ -22,7 +30,7 @@ func (a Content) ListPublicBannerPage(w http.ResponseWriter, r *http.Request, p 
 			return
 		}
 	}
-	raw, err := a.queries.PublicBannerPage(r.Context(), before)
+	raw, err := a.queries.PublicBannerPage(r.Context(), queries.PublicBannerPageParams{BeforeID: before, Placement: string(p.Placement)})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

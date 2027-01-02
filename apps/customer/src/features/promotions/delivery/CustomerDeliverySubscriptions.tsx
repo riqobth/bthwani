@@ -3,7 +3,7 @@ import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {uuid} from 'expo';
 import {formatMoney,isNonNilUuid,ServiceError,type DeliveryStudyOffer,type DeliveryStudyStore,type DeliveryStudySubscription,type ProductClient,type Session} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui/components';
+import {Banner,Body,Button,Card,SearchField,SectionTitle,Stack} from '@bthwani/ui/components';
 import {router} from 'expo-router';
 import {CustomerSyntheticPrizeWheel} from './CustomerSyntheticPrizeWheel';
 
@@ -28,6 +28,33 @@ function checkpoint(scope:string){
   clear(){if(native)SecureStore.setItem(key,'',options);else globalThis.localStorage.removeItem(key)},
  };
 }
+
+function IncludedStores({plan,stores}:{plan:DeliveryStudyOffer;stores:DeliveryStudyStore[]}){
+ const [open,setOpen]=useState(false),[query,setQuery]=useState('');
+ const included=stores.filter(store=>plan.storeIds.includes(store.id));
+ const normalize=(value:string)=>value.normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase().trim();
+ const matches=included.filter(store=>normalize(store.name).includes(normalize(query)));
+ return <Stack gap="xs">
+  <Body color="muted">المتاجر المشمولة · {plan.storeIds.length}</Body>
+  <Button compact variant="secondary" expanded={open} onPress={()=>{setOpen(!open);setQuery('')}}>
+   {open?'إخفاء المتاجر':'عرض المتاجر المشمولة'}
+  </Button>
+  {open?<>
+   {included.length>5?<SearchField accessibilityLabel="البحث في المتاجر المشمولة" placeholder="ابحث باسم المتجر"
+    value={query} onChangeText={setQuery}/>:null}
+   {matches.map(store=>{
+    const id=Number(store.id);
+    const canOpen=/^[1-9][0-9]*$/.test(store.id)&&Number.isSafeInteger(id);
+    return canOpen?<Button key={store.id} compact variant="ghost"
+     onPress={()=>router.push({pathname:'/store/[id]',params:{id:store.id}})}>{store.name}</Button>:
+     <Body key={store.id}>{store.name}</Body>;
+   })}
+   {!matches.length?<Body color="muted">{query?'لا توجد متاجر مطابقة للبحث.':'تفاصيل المتاجر غير متاحة حاليًا.'}</Body>:null}
+   {included.length<plan.storeIds.length?<Body color="muted">بعض تفاصيل المتاجر غير متاحة حاليًا.</Body>:null}
+  </>:null}
+ </Stack>;
+}
+
 export function CustomerDeliverySubscriptions({client,session,scope}:{client:ProductClient;session?:Session;scope?:string}){
  const [plans,setPlans]=useState<DeliveryStudyOffer[]|null>(null),[stores,setStores]=useState<DeliveryStudyStore[]>([]);
  const [sub,setSub]=useState<DeliveryStudySubscription|null>(null),[selected,setSelected]=useState<DeliveryStudyOffer|null>(null);
@@ -87,7 +114,7 @@ export function CustomerDeliverySubscriptions({client,session,scope}:{client:Pro
      <SectionTitle>{p.name}</SectionTitle>
      <Body>{formatMoney(p.price,p.currency)} تجريبي · {p.days} يومًا</Body>
      <Body color="muted">{p.deliveries} توصيلات مشمولة · حد الطلب {formatMoney(p.minimum,p.currency)}</Body>
-     <Body color="muted">المتاجر المشمولة {stores.filter(store=>p.storeIds.includes(store.id)).map(store=>store.name).join('، ')}</Body>
+     <IncludedStores plan={p} stores={stores}/>
      {!sub?<Button disabled={busy||!!pending} onPress={()=>{setSelected(p);setConsent(false)}}>مراجعة {p.name}</Button>:null}
     </Stack>)}
     {selected&&!sub?<Stack gap="sm">

@@ -6,7 +6,7 @@ export async function readVoice(uri: string): Promise<OrderAudio> {
   try {
     const blob = await (await fetch(uri)).blob();
     const mediaType = blob.type.split(';')[0];
-    if (blob.size < 12 || blob.size > 1048576 ||
+    if (blob.size < 12 || blob.size > 5242880 ||
         (mediaType !== 'audio/webm' && mediaType !== 'audio/mp4' && mediaType !== 'audio/ogg')) throw new Error('recording');
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

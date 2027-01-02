@@ -16,7 +16,7 @@ export function ProductRatingSummary({client,id}:{client:Client;id:number}){
  return <Stack gap="xs">
   <Body color="muted">{rating.count?'تقييم المنتج '+(rating.total/rating.count).toFixed(1)+' من 5 · '+rating.count+' تقييم':'لا توجد تقييمات للمنتج بعد'}</Body>
   {rating.count>0?(open?<ProductReviewPhotos key={id} client={client} id={id}/>:
-   <Button variant="ghost" onPress={()=>setOpen(true)}>عرض صور التقييمات</Button>):null}
+   <Button compact variant="secondary" onPress={()=>setOpen(true)}>عرض صور التقييمات</Button>):null}
  </Stack>;
 }
 
@@ -29,11 +29,11 @@ function ProductReviewPhotos({client,id}:{client:Client;id:number}){
   return ()=>{live=false};
  },[client,id,before,version]);
  return <Stack gap="sm">
-  {error?<><Body role="alert">{error}</Body><Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة التحميل</Button></>:null}
+  {error?<><Body role="alert">{error}</Body><Button compact variant="secondary" onPress={()=>setVersion(v=>v+1)}>إعادة التحميل</Button></>:null}
   {page?.items.length===0?<Body color="muted">لا توجد صور تقييم منشورة.</Body>:null}
   {page?.items.map(item=><ProductReviewPhoto key={item.reviewId} client={client} id={id} item={item}/>)}
   {page?.more?<Button variant="secondary" onPress={()=>setBefore(page.items.at(-1)?.reviewId)}>صور أقدم</Button>:null}
-  {before!==undefined?<Button variant="ghost" onPress={()=>setBefore(undefined)}>أحدث الصور</Button>:null}
+  {before!==undefined?<Button compact variant="secondary" onPress={()=>setBefore(undefined)}>أحدث الصور</Button>:null}
  </Stack>;
 }
 function ProductReviewPhoto({client,id,item}:{client:Client;id:number;item:{reviewId:number;score:number}}){
@@ -45,8 +45,8 @@ function ProductReviewPhoto({client,id,item}:{client:Client;id:number;item:{revi
  }
  return <Stack gap="xs" testID={`product-review-photo-${item.reviewId}`}>
   <Body>{'تقييم '+item.score+' من 5'}</Body>
-  {image?<><MediaImage base64={image} label="صورة تقييم المنتج"/><Button variant="ghost" onPress={()=>setImage(undefined)}>إغلاق الصورة</Button></>:
-   <Button variant="ghost" disabled={busy} onPress={()=>void show()}>عرض صورة التقييم</Button>}
+  {image?<><MediaImage base64={image} label="صورة تقييم المنتج"/><Button compact variant="secondary" onPress={()=>setImage(undefined)}>إغلاق الصورة</Button></>:
+   <Button variant="secondary" disabled={busy} onPress={()=>void show()}>عرض صورة التقييم</Button>}
   {error?<Body role="alert">تعذّر عرض الصورة.</Body>:null}
  </Stack>;
 }

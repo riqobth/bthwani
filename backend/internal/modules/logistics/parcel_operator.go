@@ -59,6 +59,26 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var itemType, sizeClass pgtype.Text
+	var weightGrams pgtype.Int4
+	var fragile pgtype.Bool
+	if body.ItemType != nil {
+		itemType = pgtype.Text{String: string(*body.ItemType), Valid: true}
+	}
+	if body.SizeClass != nil {
+		sizeClass = pgtype.Text{String: string(*body.SizeClass), Valid: true}
+	}
+	if body.WeightGrams != nil {
+		weightGrams = pgtype.Int4{Int32: *body.WeightGrams, Valid: true}
+	}
+	if body.Fragile != nil {
+		fragile = pgtype.Bool{Bool: *body.Fragile, Valid: true}
+	}
+	if body.Status == httpapi.UpdateOperatorParcelInputStatusQuoted &&
+		(!itemType.Valid || !sizeClass.Valid || !weightGrams.Valid || !fragile.Valid) {
+		httpapi.WriteError(w, 400)
+		return
+	}
 	var expires pgtype.Timestamptz
 	if body.QuoteExpiresAt != nil {
 		if body.Status != httpapi.UpdateOperatorParcelInputStatusQuoted {
@@ -75,6 +95,10 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 		QuoteCurrency:    qCurr,
 		OperatorNote:     strings.TrimSpace(body.OperatorNote),
 		QuoteExpiresAt:   expires,
+		ItemType:         itemType,
+		SizeClass:        sizeClass,
+		WeightGrams:      weightGrams,
+		Fragile:          fragile,
 	})
 	if err != nil {
 		switch httpapi.PGCode(err) {

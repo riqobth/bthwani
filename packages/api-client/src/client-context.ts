@@ -26,7 +26,7 @@ export function createClientContext(
     throw new ServiceError(400);
   const credentials: RequestCredentials =
     mode === "browser" ? "same-origin" : "omit";
-  const api = createClient<paths>({
+  const baseApi = createClient<paths>({
     baseUrl: apiUrl,
     credentials,
     redirect: "error",
@@ -41,6 +41,41 @@ export function createClientContext(
       }
     },
   });
+  // React Native's whatwg-fetch injects a cache-busting `?_=<timestamp>` query
+  // parameter for `cache: 'no-store' | 'no-cache'`, which strict endpoints reject
+  // with 400 invalid_input. Strip those modes on native and send Cache-Control instead.
+  const normalizeNativeInit = <T extends Record<string, unknown> | undefined>(
+    init: T,
+  ): T => {
+    if (!init || (init.cache !== "no-store" && init.cache !== "no-cache")) {
+      return init;
+    }
+    const { cache, headers: rawHeaders, ...rest } = init;
+    const merged = new Headers(rawHeaders as HeadersInit | undefined);
+    if (!merged.has("Cache-Control")) {
+      merged.set("Cache-Control", String(cache));
+    }
+    return { ...rest, headers: merged } as unknown as T;
+  };
+  const wrapNative = <F extends (...args: never[]) => unknown>(fn: F): F =>
+    ((url: unknown, init?: Record<string, unknown>) =>
+      (fn as unknown as (u: unknown, i?: Record<string, unknown>) => unknown)(
+        url,
+        normalizeNativeInit(init),
+      )) as unknown as F;
+  const api: typeof baseApi =
+    mode === "native"
+      ? {
+          ...baseApi,
+          GET: wrapNative(baseApi.GET),
+          POST: wrapNative(baseApi.POST),
+          PUT: wrapNative(baseApi.PUT),
+          DELETE: wrapNative(baseApi.DELETE),
+          PATCH: wrapNative(baseApi.PATCH),
+          HEAD: wrapNative(baseApi.HEAD),
+          OPTIONS: wrapNative(baseApi.OPTIONS),
+        }
+      : baseApi;
   function requireSession(s: Session) {
     if (s.mode !== mode || (s.mode === "native" && !validToken(s.token)))
       throw new ServiceError(401);
@@ -90,6 +125,17 @@ export function createClientContext(
     payload: Record<string, unknown>,
     signal: AbortSignal,
   ): Promise<Session> {
+    if (mode === "browser" && kind === "login") {
+      const current = await fetch(identityUrl + "/sessions/whoami", {
+        signal,
+        credentials,
+        redirect: "error",
+        headers: { Accept: "application/json" },
+      });
+      if (current.ok) return { mode: "browser" };
+      if (current.status !== 401 && current.status !== 403)
+        throw new ServiceError(current.status);
+    }
     const flow = await fetch(
       identityUrl +
         "/self-service/" +

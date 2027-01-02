@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/merchant/pickup-commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMerchantPickupCommission"];
+        put?: never;
+        post: operations["RemitMerchantPickupCommission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/review-photo-takedowns": {
         parameters: {
             query?: never;
@@ -1608,6 +1624,23 @@ export interface paths {
         };
         get: operations["ListCaptainTasks"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/captain/service-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Request a change of Captain service */
+        put: operations["RequestCaptainService"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3615,7 +3648,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List published platform merchandising banners ordered by sortOrder. */
+        /** @description List eligible published banners for the requested placement, ordered by sortOrder. */
         get: operations["ListPublishedBanners"];
         put?: never;
         post?: never;
@@ -3673,7 +3706,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Update a platform merchandising banner with optimistic revision checking. */
+        /** @description Update banner placement, typed destination and publication state with revision conflict detection. */
         patch: operations["UpdateOperatorBanner"];
         trace?: never;
     };
@@ -5866,6 +5899,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Read sanitized image only when the banner remains eligible for the requested placement. */
         get: operations["PublicBannerImage"];
         put?: never;
         post?: never;
@@ -5882,6 +5916,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description List eligible illustrated banners for the requested placement, filtered before descending ID pagination. */
         get: operations["ListPublicBannerPage"];
         put?: never;
         post?: never;
@@ -6640,6 +6675,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/finance/shopping-evidence/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ClearOperatorShoppingDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/shopping-payment-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorShoppingPaymentPolicy"];
+        put: operations["SetOperatorShoppingPaymentPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/shopping/requests": {
         parameters: {
             query?: never;
@@ -6714,6 +6781,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["IssueOperatorShoppingQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/pay-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PayCustomerShoppingBalance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9626,70 +9709,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/stores/{storeId}/ownership-transfer/proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ProposeStoreOwnershipTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operator/stores/{storeId}/ownership-transfer/proposals/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetStoreOwnershipTransferProposal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merchant/store-ownership-transfer/proposal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetMerchantStoreOwnershipTransferProposal"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/merchant/store-ownership-transfer/proposals/{requestId}/consent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConsentStoreOwnershipTransfer"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/cod-discrepancies/{id}/reviews": {
         parameters: {
             query?: never;
@@ -10735,10 +10754,994 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicCities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/store-reservation-category-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorStoreReservationCategoryAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/stores/{id}/reservation-category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AssignOperatorStoreReservationCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reservations/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPublicReservationOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reservations/offers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicReservationOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reservations/offers/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPublicReservationAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerReservations"];
+        put?: never;
+        post: operations["CreateCustomerReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reservations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelCustomerReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMerchantReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateMerchantReservationOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateMerchantReservationOffer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservations/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideMerchantReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-offers/{offerId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateMerchantReservationBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-offers/{offerId}/blocks/{blockId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RemoveMerchantReservationBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMerchantReservationAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reservation-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerReservationNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reservation-notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadCustomerReservationNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMerchantReservationNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/reservation-notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReadMerchantReservationNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listClassifiedCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPublicClassifiedListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublicClassifiedListing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revealClassifiedListingContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classifieds/listings/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyClassifiedListings"];
+        put?: never;
+        post: operations["createMyClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMyClassifiedListing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/classifieds/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transitionMyClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOperatorClassifiedListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideOperatorClassifiedListing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listOperatorClassifiedReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/classifieds/reports/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveOperatorClassifiedReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCompanyEmployees"];
+        put?: never;
+        post: operations["createCompanyEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCompanyEmployee"];
+        put: operations["updateCompanyEmployee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/employees/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["endCompanyEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/employees/{id}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCompanyEmployeeShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/employees/{id}/shifts/{shiftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateCompanyEmployeeShift"];
+        post?: never;
+        delete: operations["deleteCompanyEmployeeShift"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listStoreEmployees"];
+        put?: never;
+        post: operations["createStoreEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getStoreEmployee"];
+        put: operations["updateStoreEmployee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/employees/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["endStoreEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/employees/{id}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createStoreEmployeeShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/stores/{storeId}/employees/{id}/shifts/{shiftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateStoreEmployeeShift"];
+        post?: never;
+        delete: operations["deleteStoreEmployeeShift"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyAccountingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAccountingEntries"];
+        put?: never;
+        post: operations["postMyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reverseMyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createMyAccountingParty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/cashboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createMyAccountingCashbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCompanyAccountingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCompanyAccountingEntries"];
+        put?: never;
+        post: operations["postCompanyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reverseCompanyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCompanyAccountingParty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/cashboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createCompanyAccountingCashbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/employees/{id}/wages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCompanyEmployeeWageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAccountingAllocations"];
+        put?: never;
+        post: operations["allocateMyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/allocations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["releaseMyAccountingAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/accounting/entries/{id}/receipt-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyAccountingReceiptLinks"];
+        put?: never;
+        post: operations["linkMyAccountingReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCompanyAccountingAllocations"];
+        put?: never;
+        post: operations["allocateCompanyAccountingEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/allocations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["releaseCompanyAccountingAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/company/accounting/entries/{id}/receipt-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCompanyAccountingReceiptLinks"];
+        put?: never;
+        post: operations["linkCompanyAccountingReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/system/observability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Authorized, redacted in-process aggregates. Recent windows use 15-second samples and the 24-hour window uses 15-minute checkpoints plus recent samples. Windows use actual collection boundaries. History resets on process restart. P95 values are histogram upper bounds in milliseconds and may be unavailable. */
+        get: operations["GetOperatorSystemObservability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/subscriptions/{subscriptionId}/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSubscriptionFeatureEntitlements"];
+        put: operations["UpsertSubscriptionFeatureEntitlement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MerchantPickupCommissionBalances: {
+            currency: string;
+            /** Format: int64 */
+            outstandingMinor: number;
+            /** Format: int64 */
+            availableMinor: number;
+        }[];
+        MerchantPickupCommissionRequest: {
+            /** Format: uuid */
+            requestId: string;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+        };
+        MerchantPickupCommissionReceipt: {
+            /** Format: uuid */
+            requestId: string;
+            currency: string;
+            /** Format: int64 */
+            amountMinor: number;
+            /** Format: int64 */
+            entryId: number;
+        };
         ReviewPhoto: {
             /** Format: int64 */
             reviewId: number;
@@ -11129,8 +12132,8 @@ export interface components {
             revision: number;
             /** @enum {string} */
             state: "none" | "requested" | "returned";
-            request: components["schemas"]["StoreCustodyReturnReceipt"] | null;
-            confirmation: components["schemas"]["StoreCustodyReturnReceipt"] | null;
+            request: components["schemas"]["StoreCustodyReturnReceipt"] | (never | null);
+            confirmation: components["schemas"]["StoreCustodyReturnReceipt"] | (never | null);
         };
         StoreCustodyReturnCommand: {
             /** Format: uuid */
@@ -11853,7 +12856,7 @@ export interface components {
             storeId: number;
             currency: string;
             /** @enum {string} */
-            state: "wallet" | "cash" | "mixed" | "agreement_gap";
+            state: "wallet" | "cash" | "pickup_cash" | "pickup_choice" | "mixed" | "choice" | "agreement_gap";
         };
         BudgetPreviewLine: {
             /** Format: int64 */
@@ -11920,7 +12923,7 @@ export interface components {
         };
         Error: {
             /** @enum {string} */
-            code: "invalid_input" | "unauthorized" | "forbidden" | "not_found" | "unavailable" | "conflict" | "captain_pay_unavailable" | "rate_limited";
+            code: "invalid_input" | "unauthorized" | "forbidden" | "not_found" | "unavailable" | "conflict" | "captain_pay_unavailable" | "insufficient_wallet_balance" | "rate_limited";
         };
         StoreDraftInput: {
             /** @description Trimmed text without control characters or Unicode replacement character U+FFFD. */
@@ -12140,7 +13143,7 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected: components["schemas"]["ExpectedOffer"];
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
@@ -12228,6 +13231,8 @@ export interface components {
             finalSubtotalMinor: number;
         };
         CreateOrderInput: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64
@@ -12294,7 +13299,7 @@ export interface components {
                 /** Format: int64 */
                 baseAmount: number;
             };
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: string;
         };
@@ -12303,9 +13308,13 @@ export interface components {
             message?: string;
         };
         Order: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             /** @description Whether the purchaser may share a price-free gift receipt for the current order. */
             giftReceiptAvailable?: boolean;
             gift?: components["schemas"]["OrderGift"];
+            /** @description A current delivery rescheduling proposal awaits the customer decision. */
+            deliveryReschedulePending?: boolean;
             /** @description An authorized item removal proposal awaits the payer's decision at the current order revision. */
             itemRemovalPending?: boolean;
             /** @description For pending Store orders, whether payment and reserved stock permit manual acceptance. */
@@ -12451,6 +13460,8 @@ export interface components {
             end: string;
         };
         CaptainTask: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             /** @description The accepted delivery window, when the Store order has one. */
             deliveryWindow?: components["schemas"]["DeliveryWindow"];
             /**
@@ -12502,6 +13513,10 @@ export interface components {
             currency: string;
         };
         CaptainAvailability: {
+            /** @enum {string} */
+            requestedService: "none" | "delivery" | "passenger";
+            /** @enum {string} */
+            service: "delivery" | "passenger" | "unassigned";
             revision: string;
             /** Format: int64 */
             remainingSeconds: number;
@@ -12526,12 +13541,23 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "active" | "suspended";
         };
+        CaptainServiceRequest: {
+            /** @enum {string} */
+            service: "delivery" | "passenger";
+        };
         CaptainAccount: {
+            /** @enum {string} */
+            requestedService: "none" | "delivery" | "passenger";
+            /** @enum {string} */
+            service: "delivery" | "passenger" | "unassigned";
             /** Format: int64 */
             personId: number;
             active: boolean;
         };
         SetCaptainStateInput: {
+            rejectRequest?: boolean;
+            /** @enum {string} */
+            service?: "delivery" | "passenger";
             active: boolean;
         };
         StoreCaptain: {
@@ -12606,9 +13632,9 @@ export interface components {
             /** @enum {string} */
             commissionBasis: "order_total";
             /** @enum {string} */
-            collector: "platform";
+            collector: "platform" | "store";
             /** @enum {string} */
-            paymentMode: "wallet" | "cash" | "mixed";
+            paymentMode: "wallet" | "cash" | "mixed" | "choice";
             /** @enum {string} */
             rounding: "truncate_minor";
             /** Format: date-time */
@@ -12740,11 +13766,13 @@ export interface components {
             /** Format: int32 */
             quantity: number;
             expected: components["schemas"]["ExpectedOffer"];
-            /** @description Exact reviewed physical quantity for one priced lot. Only single-line wallet pickup without a coupon is currently supported. */
+            /** @description Exact reviewed physical quantity for one priced lot. Checkout supports one measured line for pickup. Payment follows the captured Store agreement and funding rules. Automatic discounts may apply. */
             measuredQuantity?: components["schemas"]["MeasuredQuantity"];
             preparationNote?: components["schemas"]["CheckoutPreparationNote"];
         };
         ReviewedCheckoutInput: {
+            /** @description Optional informational request for the platform Captain. Does not authorize a purchase or charge. */
+            onTheWayRequest?: string;
             gift?: components["schemas"]["OrderGift"];
             /**
              * Format: int64
@@ -12970,7 +13998,7 @@ export interface components {
             availableQty: number;
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
-            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | (never | null);
         };
         AfterDeliveryReview: {
             /** Format: int64 */
@@ -13015,6 +14043,15 @@ export interface components {
             measurement?: components["schemas"]["MeasuredReturnReceiptInput"];
         };
         ReturnPaymentEvidence: {
+            /** @description Exact proportional estimate for a verified mixed payment. Review only; does not authorize or record a refund. */
+            refundAllocationPreview?: {
+                /** Format: int64 */
+                amountMinor: number;
+                /** Format: int64 */
+                walletMinor: number;
+                /** Format: int64 */
+                cashMinor: number;
+            };
             /** @description Captured cash and wallet payment shares and verified cash collection reference. */
             paymentAllocation?: {
                 /** Format: int64 */
@@ -13185,7 +14222,7 @@ export interface components {
             /** @enum {string} */
             decision: "confirmed" | "no_change";
             reason: string;
-            current: components["schemas"]["ProductReportSnapshot"] | null;
+            current: components["schemas"]["ProductReportSnapshot"] | (never | null);
             /** Format: date-time */
             createdAt: string;
         };
@@ -13196,9 +14233,9 @@ export interface components {
             body: string;
             /** Format: date-time */
             createdAt: string;
-            current: components["schemas"]["ProductReportSnapshot"] | null;
+            current: components["schemas"]["ProductReportSnapshot"] | (never | null);
             version: string;
-            review: components["schemas"]["ProductReportReview"] | null;
+            review: components["schemas"]["ProductReportReview"] | (never | null);
         };
         ProductReportPage: {
             items: components["schemas"]["ProductReportEntry"][];
@@ -13216,7 +14253,7 @@ export interface components {
             identityVersion: string;
             /** Format: int64 */
             revision: number;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         OwnerBarcodeLabel: {
             /** Format: int64 */
@@ -13243,7 +14280,7 @@ export interface components {
             identityVersion: string;
             /** Format: int64 */
             revision: number;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
             stale: boolean;
             identity: components["schemas"]["CatalogOfferIdentity"];
         };
@@ -13253,7 +14290,7 @@ export interface components {
             /** Format: int64 */
             expectedRevision: number;
             identityVersion: string;
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         FixedOfferAllergenDetail: {
             /**
@@ -13262,7 +14299,7 @@ export interface components {
              */
             kind: "fixed";
             offer: components["schemas"]["PublicCatalogItem"];
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         MeasuredOfferAllergenDetail: {
             /**
@@ -13271,7 +14308,7 @@ export interface components {
              */
             kind: "measured";
             offer: components["schemas"]["VariableOffer"];
-            declaration: components["schemas"]["AllergenDeclaration"] | null;
+            declaration: components["schemas"]["AllergenDeclaration"] | (never | null);
         };
         PublicOfferComparison: {
             /** Format: int64 */
@@ -13950,7 +14987,7 @@ export interface components {
             /** Format: int64 */
             offerCeilingMinor: number;
             offerCurrency: string;
-            myOffer: components["schemas"]["RideFareOffer"] | null;
+            myOffer: components["schemas"]["RideFareOffer"] | (never | null);
         };
         ConfirmParcelDeliveryInput: {
             /** Format: int64 */
@@ -13958,6 +14995,10 @@ export interface components {
             handoffCode: string;
         };
         CaptainParcelCustody: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -13992,8 +15033,8 @@ export interface components {
              */
             quoteExpiresAt?: string | null;
             handoffCode: string;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -14018,6 +15059,10 @@ export interface components {
             assignedVehicle?: components["schemas"]["AssignedVehicle"];
         };
         CaptainParcelOffer: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** @enum {string} */
@@ -14042,14 +15087,16 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
         };
         CaptainRide: components["schemas"]["CaptainAssignedRide"] | components["schemas"]["CaptainRideOffer"];
         CaptainParcel: components["schemas"]["CaptainAssignedParcel"] | components["schemas"]["CaptainParcelOffer"] | components["schemas"]["CaptainParcelCustody"];
         ParcelRequest: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -14082,13 +15129,13 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | null;
+            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | (never | null);
             exceptionNote?: string;
             exceptionCount?: number;
             /** Format: date-time */
             exceptionAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -14120,8 +15167,8 @@ export interface components {
              * @description Nonzero idempotency key. Reuse the same ID with the same request details when retrying an uncertain submission.
              */
             requestId: string;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -14165,6 +15212,17 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
+            /** @description Required when publishing a quote. Classified by order management. */
+            itemType?: components["schemas"]["ParcelItemType"];
+            /** @description Required when publishing a quote. Classified by order management. */
+            sizeClass?: components["schemas"]["ParcelSizeClass"];
+            /**
+             * Format: int32
+             * @description Required when publishing a quote.
+             */
+            weightGrams?: number | null;
+            /** @description Required when publishing a quote. */
+            fragile?: boolean | null;
         };
         /** @enum {string} */
         RideVehicleClass: "economy" | "comfort" | "motorcycle";
@@ -14274,7 +15332,6 @@ export interface components {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
@@ -14293,16 +15350,21 @@ export interface components {
                 digest: string;
                 alt: string;
             } | null;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
         };
         CreateMerchandisingBannerInput: {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
             sortOrder: number;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
+            /** Format: uuid */
+            requestId: string;
         };
         UpdateMerchandisingBannerInput: {
             /** Format: int64 */
@@ -14310,11 +15372,12 @@ export interface components {
             title: string;
             subtitle: string;
             ctaLabel: string;
-            targetRoute: string;
             tone: components["schemas"]["BannerTone"];
             status: components["schemas"]["BannerStatus"];
             /** Format: int32 */
             sortOrder: number;
+            placement: components["schemas"]["BannerPlacement"];
+            destination: components["schemas"]["BannerDestination"];
         };
         CodRequestInput: {
             /** Format: uuid */
@@ -14440,7 +15503,7 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "approved" | "rejected";
             note: string;
-            variant: components["schemas"]["CatalogueVariant"] | null;
+            variant: components["schemas"]["CatalogueVariant"] | (never | null);
             promotionVariants: components["schemas"]["CatalogueVariant"][] | null;
             promotionImages: {
                 /** Format: int64 */
@@ -14501,7 +15564,23 @@ export interface components {
             /** Format: uuid */
             supplierId?: string;
         };
-        PurchaseOrderProgress: components["schemas"]["PurchaseOrder"] & {
+        PurchaseOrderProgress: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            supplier: string;
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+            /** Format: uuid */
+            supplierId?: string;
             /** Format: int32 */
             received: number;
             /** Format: int32 */
@@ -15817,7 +16896,7 @@ export interface components {
             sourceItemId: number;
             /** @enum {string} */
             status: "matched" | "missing" | "ambiguous" | "unidentified" | "incompatible" | "insufficient";
-            offer: components["schemas"]["PublicCatalogItem"] | null;
+            offer: components["schemas"]["PublicCatalogItem"] | (never | null);
         };
         BasketReviewStore: {
             /** Format: int64 */
@@ -15929,6 +17008,8 @@ export interface components {
             allowedItemTypes: components["schemas"]["ParcelItemType"][];
             allowedSizeClasses: components["schemas"]["ParcelSizeClass"][];
             maxWeightGrams: number;
+            /** @description Whether new requests may include fragile parcels. */
+            allowFragile: boolean;
             returnReasons: components["schemas"]["ParcelExceptionReason"][];
             /** Format: date-time */
             publishedAt: string;
@@ -15941,6 +17022,8 @@ export interface components {
             allowedItemTypes: components["schemas"]["ParcelItemType"][];
             allowedSizeClasses: components["schemas"]["ParcelSizeClass"][];
             maxWeightGrams: number;
+            /** @description Whether new requests may include fragile parcels. */
+            allowFragile: boolean;
             returnReasons: components["schemas"]["ParcelExceptionReason"][];
         };
         RegisteredVehicle: {
@@ -16079,6 +17162,10 @@ export interface components {
             destinationChange?: components["schemas"]["RideDestinationChange"];
         };
         CaptainAssignedParcel: {
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "held" | "refunded" | "settled";
+            /** Format: int64 */
+            captainEarningsMinor?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -16111,13 +17198,13 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
-            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | null;
+            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | (never | null);
             exceptionNote?: string;
             exceptionCount?: number;
             /** Format: date-time */
             exceptionAt?: string | null;
-            itemType?: components["schemas"]["ParcelItemType"] | null;
-            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            itemType?: components["schemas"]["ParcelItemType"] | (never | null);
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | (never | null);
             weightGrams?: number | null;
             fragile?: boolean;
             pickupAccessNote?: string | null;
@@ -16268,7 +17355,7 @@ export interface components {
             service: components["schemas"]["VehicleServicePolicyService"];
             /** Format: int64 */
             version: number;
-            policy: components["schemas"]["VehicleServicePolicyRules"] | null;
+            policy: components["schemas"]["VehicleServicePolicyRules"] | (never | null);
             /** Format: date-time */
             publishedAt: string | null;
         };
@@ -16481,7 +17568,7 @@ export interface components {
             availableQty: number;
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
-            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | (never | null);
             kind: components["schemas"]["MeasurementKind"];
             baseUnit: string;
             /** @enum {integer} */
@@ -16755,6 +17842,10 @@ export interface components {
         };
         ShoppingQuote: {
             /** Format: int64 */
+            initialMinor?: number;
+            /** Format: int64 */
+            paidMinor?: number;
+            /** Format: int64 */
             revision: number;
             currency: string;
             /** Format: int64 */
@@ -16778,8 +17869,37 @@ export interface components {
         AcceptShoppingQuoteInput: {
             /** Format: int64 */
             revision: number;
+            /** @enum {string} */
+            paymentMode: "split" | "full";
+            /** Format: int64 */
+            amountMinor: number;
             /** Format: int64 */
             quoteRevision: number;
+        };
+        ShoppingClearingReceipt: {
+            /** Format: int64 */
+            evidenceId: number;
+            /** Format: int64 */
+            entryId: number;
+        };
+        ShoppingPaymentPolicy: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            canPublish: boolean;
+        };
+        SetShoppingPaymentPolicyInput: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            /** Format: uuid */
+            requestId: string;
+        };
+        ShoppingBalanceInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            amountMinor: number;
         };
         ShoppingSite: {
             /** Format: int64 */
@@ -16810,7 +17930,7 @@ export interface components {
             /** Format: int64 */
             quantity: number;
             state: string;
-            quote: components["schemas"]["ShoppingQuote"] | null;
+            quote: components["schemas"]["ShoppingQuote"] | (never | null);
             /** Format: int64 */
             acceptedQuoteRevision: number | null;
             /** Format: int64 */
@@ -16818,7 +17938,7 @@ export interface components {
             createdAt: string;
             updatedAt: string;
             siteName?: string | null;
-            destination: components["schemas"]["ShoppingDestination"] | null;
+            destination: components["schemas"]["ShoppingDestination"] | (never | null);
         };
         ShoppingRequestList: {
             items: components["schemas"]["ShoppingRequest"][];
@@ -17140,7 +18260,7 @@ export interface components {
             /** Format: int64 */
             hubReceiptId: number;
             /** @enum {string} */
-            settlementState: "policy_required" | "not_delivered";
+            settlementState: "policy_required" | "not_delivered" | "clearing_recorded";
         };
         ShoppingFinanceEvidencePage: {
             items: components["schemas"]["ShoppingFinanceEvidence"][];
@@ -17376,6 +18496,8 @@ export interface components {
             active: boolean;
             revision: string;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryCreate: {
             /** Format: uuid */
@@ -17385,6 +18507,8 @@ export interface components {
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryUpdate: {
             revision: string;
@@ -17393,6 +18517,8 @@ export interface components {
             sortOrder: number;
             active: boolean;
             destination: components["schemas"]["DiscoveryDestination"];
+            /** Format: int64 */
+            parentId: number | null;
         };
         DiscoveryCategoryPage: components["schemas"]["DiscoveryCategory"][];
         StoreCategoryAssignment: {
@@ -17465,7 +18591,7 @@ export interface components {
         };
         ProductCategoryRequestPage: components["schemas"]["ProductCategoryRequest"][];
         /** @enum {string} */
-        DiscoveryDestination: "stores" | "parcels" | "rides" | "shopping";
+        DiscoveryDestination: "stores" | "parcels" | "rides" | "shopping" | "reservations";
         DiscoveryCategoryOrderEntry: {
             /** Format: int64 */
             id: number;
@@ -17502,8 +18628,8 @@ export interface components {
             preview: string;
         };
         StoreMediaDraft: {
-            logo: components["schemas"]["StoreMediaDraftAsset"] | null;
-            cover: components["schemas"]["StoreMediaDraftAsset"] | null;
+            logo: components["schemas"]["StoreMediaDraftAsset"] | (never | null);
+            cover: components["schemas"]["StoreMediaDraftAsset"] | (never | null);
         };
         StoreMediaState: {
             revision: string;
@@ -17525,8 +18651,8 @@ export interface components {
         PublicStoreMedia: {
             /** Format: int64 */
             storeId: number;
-            logo: components["schemas"]["StoreMediaAsset"] | null;
-            cover: components["schemas"]["StoreMediaAsset"] | null;
+            logo: components["schemas"]["StoreMediaAsset"] | (never | null);
+            cover: components["schemas"]["StoreMediaAsset"] | (never | null);
         };
         StoreMediaRevision: {
             revision: string;
@@ -18431,7 +19557,7 @@ export interface components {
         };
         SmartCollectionItem: {
             entry: components["schemas"]["PublicOfferComplement"];
-            discount: components["schemas"]["SmartCollectionDiscount"] | null;
+            discount: components["schemas"]["SmartCollectionDiscount"] | (never | null);
         };
         SmartCollectionResponse: {
             /** Format: int64 */
@@ -18549,6 +19675,8 @@ export interface components {
             createdAt: string;
         };
         CaptainJoinRequest: {
+            /** @enum {string|null} */
+            requestedService: "delivery" | "passenger" | null;
             /** Format: int64 */
             id: number;
             fullName: string;
@@ -18580,6 +19708,8 @@ export interface components {
             nextStep: "awaiting_operations_review";
         };
         SubmitCaptainJoinRequestBody: {
+            /** @enum {string} */
+            requestedService: "delivery" | "passenger";
             /** Format: uuid */
             requestId: string;
             fullName: string;
@@ -18603,7 +19733,7 @@ export interface components {
         /** @enum {string} */
         DiscoveryReelOrigin: "operator" | "merchant";
         /** @enum {string} */
-        DiscoveryReelTargetType: "store" | "product" | "offer";
+        DiscoveryReelTargetType: "store" | "product" | "offer" | "reservation_offer";
         /** @enum {string} */
         DiscoveryReelStatus: "draft" | "pending_review" | "published" | "rejected" | "taken_down";
         /** @enum {string} */
@@ -18672,6 +19802,7 @@ export interface components {
             reviewNote: string | null;
             revision: number;
             destinationEligible: boolean;
+            reservationOfferTitle: string | null;
         };
         CreateOperatorReelBody: {
             /** Format: uuid */
@@ -18707,7 +19838,7 @@ export interface components {
         SubmitStoreReelBody: {
             /** Format: uuid */
             requestId: string;
-            targetType: components["schemas"]["DiscoveryReelTargetType"];
+            targetType: components["schemas"]["StoreReelTargetType"];
             /** Format: int64 */
             targetId: number;
             title: string;
@@ -18745,7 +19876,7 @@ export interface components {
             graceEndsAt: string | null;
             /** Format: date-time */
             currentPeriodEnd: string;
-            invoice: components["schemas"]["StoreSubscriptionInvoice"] | null;
+            invoice: components["schemas"]["StoreSubscriptionInvoice"] | (never | null);
         };
         StoreBusinessMember: {
             /** Format: int64 */
@@ -18784,7 +19915,7 @@ export interface components {
             hasDeliveryAreas: boolean;
             scheduleEnabled: boolean;
             openNow: boolean;
-            location: components["schemas"]["StoreDiscoveryPoint"] | null;
+            location: components["schemas"]["StoreDiscoveryPoint"] | (never | null);
             serviceAreaIds: number[];
         };
         OfferPurchaseLimit: {
@@ -18808,11 +19939,11 @@ export interface components {
             /** Format: int64 */
             itemId: number;
             revision: string;
-            orderingHours: components["schemas"]["WeeklyHours"] | null;
+            orderingHours: components["schemas"]["WeeklyHours"] | (never | null);
         };
         OfferHoursInput: {
             revision: string;
-            orderingHours: components["schemas"]["WeeklyHours"] | null;
+            orderingHours: components["schemas"]["WeeklyHours"] | (never | null);
         };
         ComplementCandidate: {
             /** Format: int64 */
@@ -19143,16 +20274,9 @@ export interface components {
             fromMerchantId: number;
             /** Format: int64 */
             toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            fromConsentRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            toConsentRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
+            /** @enum {boolean} */
+            operatorConfirmed: true;
+            obligationsSnapshot: string;
             reason: string;
         };
         StoreOwnershipTransferReceipt: {
@@ -19163,15 +20287,15 @@ export interface components {
             /** Format: int64 */
             toMerchantId: number;
             /** Format: uuid */
-            fromVerificationRef: string;
+            fromVerificationRef?: string | null;
             /** Format: uuid */
-            fromConsentRef: string;
+            fromConsentRef?: string | null;
             /** Format: uuid */
-            toVerificationRef: string;
+            toVerificationRef?: string | null;
             /** Format: uuid */
-            toConsentRef: string;
+            toConsentRef?: string | null;
             /** Format: uuid */
-            obligationsReviewRef: string;
+            obligationsReviewRef?: string | null;
             reason: string;
             /** Format: int64 */
             storeId: number;
@@ -19180,6 +20304,8 @@ export interface components {
             actorPersonId: number;
             /** Format: date-time */
             recordedAt: string;
+            operatorConfirmed?: boolean | null;
+            obligationsSnapshot?: string | null;
         };
         StoreOwnershipTransferStatus: {
             /** Format: int64 */
@@ -19188,7 +20314,7 @@ export interface components {
             ownerMerchantId: number;
             revision: string;
             blockers: string[];
-            lastReceipt: components["schemas"]["StoreOwnershipTransferReceipt"] | null;
+            lastReceipt: components["schemas"]["StoreOwnershipTransferReceipt"] | (never | null);
         };
         StoreReviewRevisionInput: {
             revision: string;
@@ -19220,60 +20346,11 @@ export interface components {
             body: string;
             revision: string;
         };
-        StoreOwnershipTransferProposalInput: {
-            /** Format: uuid */
-            requestId: string;
-            revision: string;
-            /** Format: int64 */
-            fromMerchantId: number;
-            /** Format: int64 */
-            toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
-            reason: string;
-            obligationsSnapshot: string;
-        };
         StoreOwnershipTransferObligations: {
             /** Format: int64 */
             storeId: number;
             revision: string;
             obligationsSnapshot: string;
-        };
-        StoreOwnershipTransferProposal: {
-            /** Format: uuid */
-            requestId: string;
-            revision: string;
-            /** Format: int64 */
-            fromMerchantId: number;
-            /** Format: int64 */
-            toMerchantId: number;
-            /** Format: uuid */
-            fromVerificationRef: string;
-            /** Format: uuid */
-            toVerificationRef: string;
-            /** Format: uuid */
-            obligationsReviewRef: string;
-            reason: string;
-            /** Format: int64 */
-            verifiedByPersonId: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            fromConsentRef: string | null;
-            /** Format: uuid */
-            toConsentRef: string | null;
-            /** Format: int64 */
-            storeId: number;
-            obligationsSnapshot: string;
-            storeName: string;
-        };
-        StoreOwnershipTransferConsentInput: {
-            /** @enum {boolean} */
-            accept: true;
         };
         CodDiscrepancyReviewInput: {
             /** Format: uuid */
@@ -19916,7 +20993,7 @@ export interface components {
         OrderCancellationPolicySnapshot: {
             /** Format: int64 */
             orderId: number;
-            policy: components["schemas"]["CancellationPolicy"] | null;
+            policy: components["schemas"]["CancellationPolicy"] | (never | null);
         };
         CustomerRideOfferWithBasis: {
             offer: components["schemas"]["RideFareOffer"];
@@ -20024,6 +21101,1058 @@ export interface components {
             /** Format: int64 */
             amountMinor?: number;
         };
+        PublicCity: {
+            /** Format: int64 */
+            id: number;
+            countryCode: string;
+            name: string;
+        };
+        StoreReservationCategoryAssignment: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            stage: "draft" | "submitted" | "published";
+            /** Format: int64 */
+            categoryId: number | null;
+            revision: string;
+        };
+        StoreReservationCategoryAssignmentPage: components["schemas"]["StoreReservationCategoryAssignment"][];
+        StoreReservationCategoryUpdate: {
+            /** Format: int64 */
+            categoryId: number | null;
+            revision: string;
+        };
+        StoreReservationCategoryReceipt: {
+            /** Format: int64 */
+            categoryId: number | null;
+            revision: string;
+        };
+        ReservationOfferCard: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** Format: int64 */
+            categoryId: number;
+            categoryName: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            appointmentDurationMinutes: number | null;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            currency: string;
+            revision: string;
+            city: string;
+            capacity: number;
+        };
+        ReservationOfferDetail: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** Format: int64 */
+            categoryId: number;
+            categoryName: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            appointmentDurationMinutes: number | null;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            currency: string;
+            revision: string;
+            city: string;
+            description: string;
+            terms: string;
+            capacity: number;
+        };
+        ReservationOfferPage: {
+            items: components["schemas"]["ReservationOfferCard"][];
+            nextAfter: number;
+        };
+        ReservationAvailability: {
+            available: boolean;
+            remaining: number;
+            capacity: number;
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            storeTimeZone: string;
+            availabilityRevision: string;
+        };
+        CreateReservationInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            offerId: number;
+            expectedOfferRevision: string;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            /** Format: date */
+            startDate: string | null;
+            /** Format: date */
+            endDate: string | null;
+            startLocal: string | null;
+            quantity: number;
+            contactName: string;
+            phone: string;
+            /** @enum {string} */
+            contactConsentVersion: "reservation-contact-v1";
+        };
+        CustomerReservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** Format: int64 */
+            offerId: number;
+            offerTitle: string;
+            offerRevision: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            quantity: number;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            totalMinor: number;
+            currency: string;
+            acceptedTerms: string;
+            /** @enum {string} */
+            state: "requested" | "confirmed" | "declined" | "cancelled";
+            revision: string;
+            /** Format: date-time */
+            createdAt: string;
+            contactName: string;
+            contactPhone: string;
+            storeTimeZone: string;
+        };
+        CustomerReservationPage: {
+            items: components["schemas"]["CustomerReservation"][];
+            nextAfter: number;
+        };
+        CancelReservationInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+        };
+        ReservationTransitionInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+            /** @enum {string} */
+            action: "confirm" | "decline" | "cancel";
+            reason: string;
+        };
+        ReservationTransitionReceipt: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            state: "confirmed" | "declined" | "cancelled";
+            revision: string;
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+        };
+        ReservationBlock: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            quantity: number;
+            active: boolean;
+            revision: string;
+            /** Format: int64 */
+            offerId: number;
+            availabilityRevision: string;
+        };
+        CreateReservationBlockInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            quantity: number;
+            expectedAvailabilityRevision: string;
+        };
+        RemoveReservationBlockInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+            expectedAvailabilityRevision: string;
+        };
+        MerchantReservationOffer: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            categoryId: number;
+            title: string;
+            description: string;
+            terms: string;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            appointmentDurationMinutes: number | null;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            currency: string;
+            /** @enum {string} */
+            state: "draft" | "published" | "paused";
+            revision: string;
+            capacity: number;
+            availabilityRevision: string;
+        };
+        CreateReservationOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            title: string;
+            description: string;
+            terms: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            appointmentDurationMinutes: number | null;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            currency: string;
+            capacity: number;
+            /** @enum {string} */
+            state: "draft" | "published" | "paused";
+        };
+        UpdateReservationOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            expectedRevision: string;
+            title: string;
+            description: string;
+            terms: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            appointmentDurationMinutes: number | null;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            currency: string;
+            /** @enum {string} */
+            state: "draft" | "published" | "paused";
+            capacity: number;
+        };
+        MerchantReservation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            offerId: number;
+            offerRevision: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** @enum {string} */
+            mode: "date_range" | "appointment";
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            quantity: number;
+            /** @enum {string} */
+            priceUnit: "day" | "hour" | "booking";
+            unitPriceMinor: number;
+            totalMinor: number;
+            currency: string;
+            acceptedTerms: string;
+            /** @enum {string} */
+            state: "requested" | "confirmed" | "declined" | "cancelled";
+            revision: string;
+            /** Format: date-time */
+            createdAt: string;
+            contactName: string | null;
+            contactPhone: string | null;
+            storeTimeZone: string;
+        };
+        MerchantReservationsWorkspace: {
+            /** Format: int64 */
+            storeId: number;
+            shoppingEnabled: boolean;
+            eligible: boolean;
+            /** Format: int64 */
+            categoryId: number | null;
+            storeTimeZone: string | null;
+            offers: components["schemas"]["MerchantReservationOffer"][];
+            blocks: components["schemas"]["ReservationBlock"][];
+            reservations: components["schemas"]["MerchantReservation"][];
+            nextAfter: number;
+        };
+        ReservationAttention: {
+            /** Format: int64 */
+            pendingCount: number;
+        };
+        ReservationNotification: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            reservationId: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            offerId: number;
+            offerTitle: string;
+            storeName: string;
+            /** @enum {string} */
+            kind: "requested" | "confirmed" | "declined" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+            read: boolean;
+        };
+        ReservationNotificationPage: {
+            items: components["schemas"]["ReservationNotification"][];
+            more: boolean;
+        };
+        /** @enum {string} */
+        ClassifiedContactMethod: "phone" | "sms" | "whatsapp";
+        /** @enum {string} */
+        ClassifiedCondition: "new" | "used" | "other";
+        /** @enum {string} */
+        ClassifiedListingState: "draft" | "pending_review" | "published" | "rejected" | "sold" | "withdrawn" | "suspended" | "expired";
+        ClassifiedCategory: {
+            /** Format: int64 */
+            id: number;
+            nameAr: string;
+            nameEn: string;
+            icon: string;
+            /** Format: int64 */
+            parentId: number | null;
+        };
+        ClassifiedPublicListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        ClassifiedPublicListingPage: {
+            items: components["schemas"]["ClassifiedPublicListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOwnerListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+            contactPhone: string;
+            allowPhone: boolean;
+            allowSms: boolean;
+            allowWhatsapp: boolean;
+            hasApprovedRevision: boolean;
+            /** @enum {string} */
+            latestRevisionState: "draft" | "pending_review" | "approved" | "rejected";
+            reviewNote: string;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClassifiedOwnerListingPage: {
+            items: components["schemas"]["ClassifiedOwnerListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedSaveRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision?: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** Format: int64 */
+            cityId: number;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor?: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl?: string;
+            contactPhone: string;
+            allowPhone: boolean;
+            allowSms: boolean;
+            allowWhatsapp: boolean;
+            submit: boolean;
+        };
+        ClassifiedTransitionRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+            /** @enum {string} */
+            action: "submit" | "mark_sold" | "withdraw" | "renew";
+        };
+        ClassifiedContactRequest: {
+            method: components["schemas"]["ClassifiedContactMethod"];
+        };
+        ClassifiedContactResponse: {
+            /** Format: int64 */
+            listingId: number;
+            method: components["schemas"]["ClassifiedContactMethod"];
+            phone: string;
+        };
+        ClassifiedReportRequest: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            reason: "prohibited" | "spam" | "fraud" | "wrong_category" | "sold" | "other";
+            details: string;
+        };
+        ClassifiedReportResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            reason: string;
+            state: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ClassifiedOperatorListing: {
+            /** Format: int64 */
+            id: number;
+            revision: string;
+            state: components["schemas"]["ClassifiedListingState"];
+            /** Format: int64 */
+            categoryId: number;
+            categoryNameAr: string;
+            /** Format: int64 */
+            cityId: number;
+            cityName: string;
+            title: string;
+            description: string;
+            /** Format: int64 */
+            priceMinor: number | null;
+            currency: string;
+            condition: components["schemas"]["ClassifiedCondition"];
+            imageUrl: string;
+            contactMethods: components["schemas"]["ClassifiedContactMethod"][];
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int64 */
+            latestRevisionId: number;
+            latestRevisionState: string;
+            reviewNote: string;
+            hasApprovedRevision: boolean;
+            openReportCount: number;
+        };
+        ClassifiedOperatorListingPage: {
+            items: components["schemas"]["ClassifiedOperatorListing"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOperatorDecisionRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "suspend" | "restore";
+            note: string;
+        };
+        ClassifiedOperatorReport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            listingTitle: string;
+            listingState: string;
+            listingRevision: string;
+            reason: string;
+            details: string;
+            state: string;
+            resolutionNote: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        ClassifiedOperatorReportPage: {
+            items: components["schemas"]["ClassifiedOperatorReport"][];
+            nextAfter: number | null;
+        };
+        ClassifiedOperatorResolveReportRequest: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            resolution: "dismiss" | "suspend_listing";
+            note: string;
+        };
+        ClassifiedOperatorResolveReportResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            listingId: number;
+            reason: string;
+            state: string;
+            resolutionNote: string;
+            /** Format: date-time */
+            resolvedAt: string;
+        };
+        WorkforceDocumentRef: {
+            title: string;
+            /** @enum {string} */
+            kind: "id_card" | "contract" | "license" | "certificate" | "other";
+            refCode?: string;
+            expiresAt?: string | null;
+        };
+        WorkforceShift: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            employeeId: number;
+            /** @enum {string} */
+            scope: "company" | "store";
+            /** Format: int64 */
+            storeId?: number | null;
+            dayOfWeek: number;
+            startTime: string;
+            endTime: string;
+            label: string;
+            active: boolean;
+            revision: string;
+            changedAt: string;
+        };
+        WorkforceEmployee: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            scope: "company" | "store";
+            /** Format: int64 */
+            storeId?: number | null;
+            fullName: string;
+            jobTitle: string;
+            department: string;
+            phone: string;
+            /** @enum {string} */
+            employmentStatus: "active" | "on_leave" | "ended";
+            startDate: string;
+            endDate?: string | null;
+            endReason: string;
+            notes: string;
+            documents: components["schemas"]["WorkforceDocumentRef"][];
+            shiftCount: number;
+            shifts?: components["schemas"]["WorkforceShift"][];
+            revision: string;
+            createdAt: string;
+            changedAt: string;
+        };
+        WorkforceEmployeePage: {
+            items: components["schemas"]["WorkforceEmployee"][];
+            /** Format: int64 */
+            total: number;
+            offset: number;
+            hasMore: boolean;
+        };
+        WorkforceSaveEmployeeRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision?: string;
+            fullName: string;
+            jobTitle: string;
+            department?: string;
+            phone?: string;
+            /** @enum {string} */
+            employmentStatus?: "active" | "on_leave";
+            startDate: string;
+            notes?: string;
+            documents?: components["schemas"]["WorkforceDocumentRef"][];
+        };
+        WorkforceEndEmployeeRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+            endDate: string;
+            reason?: string;
+        };
+        WorkforceSaveShiftRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision?: string;
+            dayOfWeek: number;
+            startTime: string;
+            endTime: string;
+            label?: string;
+            active?: boolean;
+        };
+        WorkforceDeleteShiftRequest: {
+            /** Format: uuid */
+            commandId: string;
+            expectedRevision: string;
+        };
+        WorkforceDeleteShiftResult: {
+            deleted: boolean;
+            /** Format: int64 */
+            id: number;
+        };
+        AccountingParty: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "customer" | "supplier" | "employee" | "other";
+            name: string;
+            phone: string;
+            /** Format: int64 */
+            employeeId?: number | null;
+            notes: string;
+            revision: string;
+        };
+        AccountingCashbox: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            kind: "cash" | "bank" | "other";
+            currency: string;
+            /** Format: int64 */
+            openingBalanceMinor: number;
+            openingBalanceKnown: boolean;
+        };
+        AccountingCurrencyTotals: {
+            currency: string;
+            /** Format: int64 */
+            salesMinor: number;
+            /** Format: int64 */
+            receiptsMinor: number;
+            /** Format: int64 */
+            billsMinor: number;
+            /** Format: int64 */
+            expensesMinor: number;
+            /** Format: int64 */
+            paymentsMinor: number;
+            /** Format: int64 */
+            advancesMinor: number;
+            /** Format: int64 */
+            wageAccrualsMinor: number;
+            /** Format: int64 */
+            transfersMinor: number;
+            /** Format: int64 */
+            netPeriodMinor: number;
+        };
+        AccountingBookSummary: {
+            /** Format: int64 */
+            bookId: number;
+            /** @enum {string} */
+            scope: "merchant_private" | "company";
+            name: string;
+            baseCurrency: string;
+            periodKey?: string | null;
+            totalsByCurrency: components["schemas"]["AccountingCurrencyTotals"][];
+            missingOpeningBalances: number;
+            parties: components["schemas"]["AccountingParty"][];
+            cashboxes: components["schemas"]["AccountingCashbox"][];
+        };
+        AccountingEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            bookId: number;
+            /** @enum {string} */
+            entryKind: "sale_invoice" | "supplier_bill" | "receipt" | "payment" | "expense" | "wage_accrual" | "wage_payment" | "advance" | "opening_balance" | "transfer" | "reversal";
+            /** @enum {string} */
+            direction: "debit" | "credit";
+            /** Format: int64 */
+            partyId?: number | null;
+            partyName?: string | null;
+            /** Format: int64 */
+            cashboxId?: number | null;
+            cashboxName?: string | null;
+            /** Format: int64 */
+            employeeId?: number | null;
+            periodKey: string;
+            entryDate: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            description: string;
+            referenceCode: string;
+            /** Format: int64 */
+            reversesEntryId?: number | null;
+            /** Format: int64 */
+            reversedByEntryId?: number | null;
+            createdAt: string;
+            /** Format: int64 */
+            allocatedMinor: number;
+            receiptLinkCount: number;
+        };
+        AccountingEntryPage: {
+            items: components["schemas"]["AccountingEntry"][];
+            /** Format: int64 */
+            total: number;
+            offset: number;
+            hasMore: boolean;
+        };
+        AccountingCreatePartyRequest: {
+            /** Format: uuid */
+            commandId: string;
+            currency?: string;
+            /** @enum {string} */
+            kind: "customer" | "supplier" | "employee" | "other";
+            name: string;
+            phone?: string;
+            /** Format: int64 */
+            employeeId?: number;
+            notes?: string;
+        };
+        AccountingCreateCashboxRequest: {
+            /** Format: uuid */
+            commandId: string;
+            name: string;
+            /** @enum {string} */
+            kind: "cash" | "bank" | "other";
+            currency: string;
+            /** Format: int64 */
+            openingBalanceMinor?: number;
+            openingBalanceKnown?: boolean;
+        };
+        AccountingPostEntryRequest: {
+            /** Format: uuid */
+            commandId: string;
+            /** @enum {string} */
+            entryKind: "sale_invoice" | "supplier_bill" | "receipt" | "payment" | "expense" | "wage_accrual" | "wage_payment" | "advance" | "opening_balance" | "transfer";
+            /** @enum {string} */
+            direction: "debit" | "credit";
+            /** Format: int64 */
+            partyId?: number;
+            /** Format: int64 */
+            cashboxId?: number;
+            /** Format: int64 */
+            employeeId?: number;
+            entryDate: string;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            description?: string;
+            referenceCode?: string;
+        };
+        AccountingReverseEntryRequest: {
+            /** Format: uuid */
+            commandId: string;
+            currency?: string;
+            reason?: string;
+        };
+        AccountingEmployeeWageCurrency: {
+            currency: string;
+            /** Format: int64 */
+            accruedMinor: number;
+            /** Format: int64 */
+            paidMinor: number;
+            /** Format: int64 */
+            advancesMinor: number;
+        };
+        AccountingEmployeeWageSummary: {
+            /** Format: int64 */
+            employeeId: number;
+            periodKey?: string | null;
+            byCurrency: components["schemas"]["AccountingEmployeeWageCurrency"][];
+        };
+        AccountingAllocation: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            bookId: number;
+            /** Format: int64 */
+            invoiceEntryId: number;
+            /** Format: int64 */
+            paymentEntryId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
+            note: string;
+            createdAt: string;
+            releasedAt?: string | null;
+            releaseReason: string;
+        };
+        AccountingAllocationList: {
+            items: components["schemas"]["AccountingAllocation"][];
+        };
+        AccountingAllocateRequest: {
+            /** Format: uuid */
+            commandId: string;
+            currency?: string;
+            /** Format: int64 */
+            invoiceEntryId: number;
+            /** Format: int64 */
+            paymentEntryId: number;
+            /** Format: int64 */
+            amountMinor: number;
+            note?: string;
+        };
+        AccountingReleaseAllocationRequest: {
+            /** Format: uuid */
+            commandId: string;
+            currency?: string;
+            reason?: string;
+        };
+        AccountingReceiptLink: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            entryId: number;
+            inventoryReceiptRef: string;
+            receivedNote: string;
+            /** Format: int64 */
+            linkedAmountMinor?: number | null;
+            createdAt: string;
+        };
+        AccountingReceiptLinkList: {
+            items: components["schemas"]["AccountingReceiptLink"][];
+        };
+        AccountingLinkReceiptRequest: {
+            /** Format: uuid */
+            commandId: string;
+            currency?: string;
+            inventoryReceiptRef: string;
+            receivedNote?: string;
+            /** Format: int64 */
+            linkedAmountMinor?: number;
+        };
+        OperatorSystemRow: {
+            route: string;
+            method: string;
+            /** Format: int64 */
+            status: number;
+            outcome: string;
+            job: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: double */
+            p95Millis: number | null;
+        };
+        OperatorSystemReport: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            partial: boolean;
+            stale: boolean;
+            truncated: boolean;
+            http: components["schemas"]["OperatorSystemRow"][];
+            queries: components["schemas"]["OperatorSystemRow"][];
+            pool: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            poolWaitMillis: number | null;
+            /** Format: int64 */
+            poolWaitCount: number | null;
+            /** Format: int64 */
+            poolCancelled: number | null;
+            traces: components["schemas"]["OperatorSystemTraceSample"][];
+            /** Format: int64 */
+            traceDropped: number;
+            /** Format: double */
+            traceSampleRate: number;
+            /** @enum {string} */
+            postgresState: "available" | "partial" | "unavailable";
+            statements: components["schemas"]["OperatorStatementFamily"][];
+            databaseWaits: components["schemas"]["OperatorDatabaseWait"][];
+            /** Format: int64 */
+            clientErrors: number;
+            /** Format: double */
+            p95Millis: number | null;
+            timeline: components["schemas"]["OperatorSystemInterval"][];
+            routes: components["schemas"]["OperatorSystemRouteSummary"][];
+            jobs: components["schemas"]["OperatorSystemRow"][];
+            dependencies: components["schemas"]["OperatorSystemDependency"][];
+            webhookQueue: {
+                /** Format: double */
+                oldestDueSeconds: number | null;
+            } | null;
+        };
+        OperatorSystemTraceSample: {
+            /** Format: date-time */
+            at: string;
+            route: string;
+            method: string;
+            /** Format: int64 */
+            status: number;
+            /** Format: double */
+            millis: number;
+            /** Format: int64 */
+            queries: number;
+            /** Format: double */
+            queryMillis: number;
+            /** Format: int64 */
+            queryErrors: number;
+        };
+        OperatorStatementFamily: {
+            /** @enum {string} */
+            family: "commerce" | "finance" | "catalog" | "transport" | "identity" | "other";
+            /** Format: int64 */
+            calls: number;
+            /** Format: double */
+            millis: number;
+        };
+        OperatorDatabaseWait: {
+            /** @enum {string} */
+            category: "Lock" | "IO" | "LWLock" | "Client" | "Timeout" | "Other";
+            /** Format: int64 */
+            connections: number;
+        };
+        OperatorSystemInterval: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            partial: boolean;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            p95Millis: number | null;
+            /** Format: int64 */
+            queries: number;
+            /** Format: int64 */
+            jobQueries: number;
+            /** Format: int64 */
+            queryErrors: number;
+            /** Format: double */
+            queryP95Millis: number | null;
+            /** Format: int64 */
+            jobs: number;
+            /** Format: int64 */
+            jobErrors: number;
+            /** Format: double */
+            jobP95Millis: number | null;
+            /** Format: int64 */
+            dependencies: number;
+            /** Format: int64 */
+            dependencyErrors: number;
+            /** Format: double */
+            dependencyP95Millis: number | null;
+            webhookQueueAvailable: boolean;
+            /** Format: double */
+            webhookOldestDueSeconds: number | null;
+        };
+        OperatorSystemRouteSummary: {
+            method: string;
+            route: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            errors: number;
+            /** Format: double */
+            p95Millis: number | null;
+        };
+        OperatorSystemDependency: {
+            /** @enum {string} */
+            name: "identity" | "payments" | "webhook";
+            /** @enum {string} */
+            outcome: "success" | "error" | "timeout" | "cancelled";
+            /** Format: int64 */
+            count: number;
+            /** Format: double */
+            p95Millis: number | null;
+        };
+        /** @enum {string} */
+        BannerPlacement: "discovery" | "discovery_offers" | "reservations";
+        /** @enum {string} */
+        BannerDestinationKind: "none" | "browse" | "parcels" | "rides" | "market" | "reservations" | "store" | "reservation_offer";
+        /** @description Closed destination object. Discovery allows none, browse, parcels, rides, market, reservations or store with storeId. Reservation placement allows none or reservation_offer with both storeId and offerId. */
+        BannerDestination: {
+            kind: components["schemas"]["BannerDestinationKind"];
+            /** Format: int64 */
+            storeId?: number;
+            /** Format: int64 */
+            offerId?: number;
+        };
+        /** @enum {string} */
+        StoreReelTargetType: "store" | "product" | "offer";
+        SubscriptionFeatureEntitlement: {
+            featureCode: string;
+            /** @enum {string} */
+            kind: "metered" | "capacity" | "toggle";
+            available: boolean;
+            /** Format: int64 */
+            freeQuota: number | null;
+            /** Format: int64 */
+            usedCount: number;
+            overageRateBps: number | null;
+            /** Format: int64 */
+            overageUnitMinor: number | null;
+            overageCurrency: string | null;
+        };
+        SubscriptionFeatureEntitlementInput: {
+            featureCode: string;
+            /** @enum {string} */
+            kind: "metered" | "capacity" | "toggle";
+            available: boolean;
+            /** Format: int64 */
+            freeQuota?: number | null;
+            /** Format: int64 */
+            usedCount?: number | null;
+            overageRateBps?: number | null;
+            /** Format: int64 */
+            overageUnitMinor?: number | null;
+            overageCurrency?: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -20033,6 +22162,142 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetMerchantPickupCommission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outstanding pickup commissions by currency */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantPickupCommissionBalances"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Merchant access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient funds or conflicting request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RemitMerchantPickupCommission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantPickupCommissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded commission remittance */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantPickupCommissionReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Merchant access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Insufficient funds or conflicting request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     ListOperatorReviewPhotoTakedowns: {
         parameters: {
             query?: {
@@ -28644,7 +30909,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Insufficient wallet balance, invalid order status, or missing historical order terms */
+            /** @description Insufficient wallet balance (insufficient_wallet_balance), invalid order status, or conflicting payment terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -28997,6 +31262,58 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    RequestCaptainService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptainServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested service */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainServiceRequest"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -33836,6 +36153,7 @@ export interface operations {
     ListOperatorSupportCases: {
         parameters: {
             query?: {
+                service?: "shopping" | "rides";
                 /** @description Exact order ID */
                 orderId?: number;
                 /** @description Exclusive latest message ID for activity ordering */
@@ -39496,7 +41814,9 @@ export interface operations {
     };
     ListPublishedBanners: {
         parameters: {
-            query?: never;
+            query: {
+                placement: components["schemas"]["BannerPlacement"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -39589,6 +41909,16 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Previously created banner returned for an identical requestId replay */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchandisingBanner"];
+                };
+            };
             /** @description Created banner */
             201: {
                 headers: {
@@ -51433,7 +53763,9 @@ export interface operations {
     };
     PublicBannerImage: {
         parameters: {
-            query?: never;
+            query: {
+                placement: components["schemas"]["BannerPlacement"];
+            };
             header?: never;
             path: {
                 id: number;
@@ -51486,8 +53818,9 @@ export interface operations {
     };
     ListPublicBannerPage: {
         parameters: {
-            query?: {
+            query: {
                 before?: number;
+                placement: components["schemas"]["BannerPlacement"];
             };
             header?: never;
             path?: never;
@@ -52341,7 +54674,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParcelPolicy"] | null;
+                    "application/json": components["schemas"]["ParcelPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -52422,7 +54755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParcelPolicy"] | null;
+                    "application/json": components["schemas"]["ParcelPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -55339,6 +57672,170 @@ export interface operations {
             };
         };
     };
+    ClearOperatorShoppingDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Internal clearing receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingClearingReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery or payment conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorShoppingPaymentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current shopping payment policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingPaymentPolicy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Policy revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SetOperatorShoppingPaymentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetShoppingPaymentPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping payment policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingPaymentPolicy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Policy revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListOperatorShoppingRequests: {
         parameters: {
             query?: {
@@ -55650,6 +58147,67 @@ export interface operations {
             };
         };
     };
+    PayCustomerShoppingBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingBalanceInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient wallet balance */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AcceptCustomerShoppingQuote: {
         parameters: {
             query?: never;
@@ -55683,6 +58241,13 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient wallet balance */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -66507,8 +69072,9 @@ export interface operations {
     };
     ListPublishedReels: {
         parameters: {
-            query?: {
+            query: {
                 limit?: number;
+                targetTypes: components["schemas"]["DiscoveryReelTargetType"][];
             };
             header?: never;
             path?: never;
@@ -66516,7 +69082,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Published eligible Discovery Reels */
+            /** @description Published eligible Discovery Reels for the requested target types */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -66525,7 +69091,7 @@ export interface operations {
                     "application/json": components["schemas"]["PublicDiscoveryReel"][];
                 };
             };
-            /** @description Invalid limit */
+            /** @description Invalid target types or limit */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -66632,6 +69198,7 @@ export interface operations {
     ListOperatorReels: {
         parameters: {
             query?: {
+                service?: "shopping" | "reservations";
                 status?: components["schemas"]["DiscoveryReelStatus"];
                 before?: number;
                 limit?: number;
@@ -68766,7 +71333,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BasketReminder"] | null;
+                    "application/json": components["schemas"]["BasketReminder"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -69857,7 +72424,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderAttentionPolicy"] | null;
+                    "application/json": components["schemas"]["OrderAttentionPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -70096,7 +72663,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CancellationPolicy"] | null;
+                    "application/json": components["schemas"]["CancellationPolicy"] | (never | null);
                 };
             };
             /** @description Invalid input */
@@ -71413,317 +73980,6 @@ export interface operations {
                 };
             };
             /** @description Unavailable */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ProposeStoreOwnershipTransfer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StoreOwnershipTransferProposalInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetStoreOwnershipTransferProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                storeId: number;
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    GetMerchantStoreOwnershipTransferProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    ConsentStoreOwnershipTransfer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StoreOwnershipTransferConsentInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreOwnershipTransferProposal"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -77449,6 +79705,4939 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListPublicCities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active Geography cities */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCity"][];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorStoreReservationCategoryAssignments: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reservation category result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreReservationCategoryAssignmentPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AssignOperatorStoreReservationCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreReservationCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Reservation category result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreReservationCategoryReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflicting intent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListPublicReservationOffers: {
+        parameters: {
+            query?: {
+                after?: number;
+                categoryId?: number;
+                city?: string;
+                mode?: "date_range" | "appointment";
+                currency?: string;
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOfferPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetPublicReservationOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOfferDetail"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetPublicReservationAvailability: {
+        parameters: {
+            query: {
+                mode: "date_range" | "appointment";
+                startDate?: string;
+                endDate?: string;
+                startLocal?: string;
+                quantity: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationAvailability"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Offer changed */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCustomerReservations: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReservationPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateCustomerReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReservationInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReservation"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CancelCustomerReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelReservationInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationTransitionReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetMerchantReservations: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantReservationsWorkspace"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateMerchantReservationOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReservationOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantReservationOffer"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpdateMerchantReservationOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                offerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReservationOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantReservationOffer"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    DecideMerchantReservation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationTransitionReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateMerchantReservationBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                offerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReservationBlockInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationBlock"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RemoveMerchantReservationBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                offerId: number;
+                blockId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveReservationBlockInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized result */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationBlock"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetMerchantReservationAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending reservation request count for an authorized Store actor */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationAttention"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCustomerReservationNotifications: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationNotificationPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadCustomerReservationNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationNotification"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListMerchantReservationNotifications: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationNotificationPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReadMerchantReservationNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationNotification"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClassifiedCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedCategory"][];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPublicClassifiedListings: {
+        parameters: {
+            query?: {
+                categoryId?: number;
+                cityId?: number;
+                q?: string;
+                minPrice?: number;
+                maxPrice?: number;
+                currency?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedPublicListingPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedPublicListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revealClassifiedListingContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedContactRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedContactResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedReportResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyClassifiedListings: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListingPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedSaveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    transitionMyClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOwnerListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOperatorClassifiedListings: {
+        parameters: {
+            query?: {
+                state?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorListingPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideOperatorClassifiedListing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedOperatorDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorListing"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOperatorClassifiedReports: {
+        parameters: {
+            query?: {
+                state?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorReportPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveOperatorClassifiedReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifiedOperatorResolveReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifiedOperatorResolveReportResponse"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyEmployees: {
+        parameters: {
+            query?: {
+                status?: "active" | "on_leave" | "ended";
+                q?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployeePage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createCompanyEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCompanyEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateCompanyEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endCompanyEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceEndEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createCompanyEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceShift"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateCompanyEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                shiftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceShift"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteCompanyEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                shiftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceDeleteShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceDeleteShiftResult"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listStoreEmployees: {
+        parameters: {
+            query?: {
+                status?: "active" | "on_leave" | "ended";
+                q?: string;
+                after?: number;
+            };
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployeePage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createStoreEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getStoreEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateStoreEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endStoreEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceEndEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceEmployee"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createStoreEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceShift"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateStoreEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+                shiftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceSaveShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceShift"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteStoreEmployeeShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: number;
+                id: number;
+                shiftId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkforceDeleteShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkforceDeleteShiftResult"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyAccountingSummary: {
+        parameters: {
+            query?: {
+                currency?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingBookSummary"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyAccountingEntries: {
+        parameters: {
+            query?: {
+                currency?: string;
+                period?: string;
+                kind?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntryPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postMyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingPostEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntry"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reverseMyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingReverseEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntry"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createMyAccountingParty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingCreatePartyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingParty"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createMyAccountingCashbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingCreateCashboxRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCashbox"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCompanyAccountingSummary: {
+        parameters: {
+            query?: {
+                currency?: string;
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingBookSummary"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyAccountingEntries: {
+        parameters: {
+            query?: {
+                currency?: string;
+                period?: string;
+                kind?: string;
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntryPage"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postCompanyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingPostEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntry"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reverseCompanyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingReverseEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEntry"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createCompanyAccountingParty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingCreatePartyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingParty"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createCompanyAccountingCashbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingCreateCashboxRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingCashbox"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCompanyEmployeeWageSummary: {
+        parameters: {
+            query?: {
+                currency?: string;
+                period?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingEmployeeWageSummary"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyAccountingAllocations: {
+        parameters: {
+            query?: {
+                currency?: string;
+                entryId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocationList"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    allocateMyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingAllocateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocation"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    releaseMyAccountingAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingReleaseAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocation"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyAccountingReceiptLinks: {
+        parameters: {
+            query?: {
+                currency?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingReceiptLinkList"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    linkMyAccountingReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingLinkReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingReceiptLink"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyAccountingAllocations: {
+        parameters: {
+            query?: {
+                currency?: string;
+                entryId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocationList"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    allocateCompanyAccountingEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingAllocateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocation"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    releaseCompanyAccountingAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingReleaseAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingAllocation"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCompanyAccountingReceiptLinks: {
+        parameters: {
+            query?: {
+                currency?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingReceiptLinkList"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    linkCompanyAccountingReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountingLinkReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingReceiptLink"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetOperatorSystemObservability: {
+        parameters: {
+            query: {
+                minutes: 1 | 5 | 15 | 1440;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description System diagnostic aggregates */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSystemReport"];
+                };
+            };
+            /** @description Invalid time window */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Session required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Platform technical read grant required */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Diagnostics unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListSubscriptionFeatureEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feature entitlements for the subscription */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionFeatureEntitlement"][];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Subscription not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpsertSubscriptionFeatureEntitlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionFeatureEntitlementInput"];
+            };
+        };
+        responses: {
+            /** @description Updated feature entitlement */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionFeatureEntitlement"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Subscription not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";

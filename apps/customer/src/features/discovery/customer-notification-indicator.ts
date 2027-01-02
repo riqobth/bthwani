@@ -3,7 +3,7 @@ import {hasUnreadNotification} from '@bthwani/ui/notification-unread';
 import {readOfferAlertUnread} from './offer-alert-unread.ts';
 
 type Client=Pick<ProductClient,'offerAlerts'|'offerPriceAlerts'|'storeOfferInbox'|
- 'listCustomerOrderAttentionNotifications'|'inquiryNotifications'|'supportNotifications'|'messageNotifications'|'basketReminderHistory'>;
+ 'listCustomerOrderAttentionNotifications'|'listCustomerReservationNotifications'|'inquiryNotifications'|'supportNotifications'|'messageNotifications'|'basketReminderHistory'>;
 
 async function unreadPage<T extends {id:number;read:boolean}>(read:(before?:number)=>Promise<{items:T[];more:boolean}>){
  return hasUnreadNotification<number>(async before=>{
@@ -17,6 +17,7 @@ export async function readCustomerNotificationIndicator(client:Client,session:Se
  const results=await Promise.allSettled([
   Promise.resolve().then(()=>readOfferAlertUnread(client,session)),
   Promise.resolve().then(()=>unreadPage(before=>client.listCustomerOrderAttentionNotifications(session,before))),
+  Promise.resolve().then(()=>unreadPage(before=>client.listCustomerReservationNotifications(session,before))),
   Promise.resolve().then(()=>unreadPage(before=>client.inquiryNotifications(session,undefined,before))),
   Promise.resolve().then(()=>client.supportNotifications(session)).then(page=>page.items.length>0),
   Promise.resolve().then(()=>client.messageNotifications(session)).then(page=>page.items.length>0),

@@ -70,9 +70,11 @@ export function CustomerExperience(){
    {!extra[state.screen]&&(page==='home'||page==='browse'||page==='favorites')&&!store?<>
     {page==='home'?(preview?.banner?null:<DiscoveryHero onBrowse={()=>navigate('browse')}/>):<Title>{page==='favorites'?'المفضلة':'المتاجر'}</Title>}
     {page==='home'&&preview?.banner?<DiscoveryBanner banner={preview.banner} onOpen={()=>{
-     if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
-     else if(preview.banner?.targetRoute==='browse')navigate('browse');
-     else dispatch({type:'navigate',screen:preview.banner?.targetRoute??'home'});
+     const destination=preview.banner?.destination;
+     if(destination?.kind==='store'){setStore(true);dispatch({type:'navigate',screen:'browse'})}
+     else if(destination?.kind==='browse')navigate('browse');
+     else if(destination?.kind==='reservations')dispatch({type:'navigate',screen:'home'});
+     else dispatch({type:'navigate',screen:destination?.kind??'home'});
     }}/>:null}
     {page!=='favorites'||state.favorites.includes(1)?<Card gap="sm">
      <SectionTitle>مخبز التجربة</SectionTitle><Body color="muted">مخبوزات</Body>

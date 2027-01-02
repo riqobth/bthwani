@@ -1,4 +1,5 @@
 import {OrderNotifications} from '@bthwani/ui/order-conversation';
+import {ReservationNotifications} from '@bthwani/ui/reservation-notifications';
 import {InquiryNotifications} from '@bthwani/ui/store-inquiry';
 import {CustomerStoreOfferNotifications} from './CustomerStoreOfferNotifications';
 import {useCallback,useEffect,useState} from 'react';
@@ -81,6 +82,7 @@ export function CustomerNotifications({client,session,scope,onOrder,onMessage,on
   <SectionTitle>الإشعارات والتنبيهات</SectionTitle>
   <SectionTitle>متابعة الطلبات</SectionTitle>
   <OrderNotifications client={client} session={session} onOpen={onOrder} onMessageOpen={onMessage} onAttentionOpen={onOrder}/>
+  <ReservationNotifications client={client} session={session} onOpen={()=>router.push({pathname:'/',params:{reservations:'1',from:'notifications'}})}/>
   <InquiryNotifications client={client} session={session} onOpen={storeId=>router.push({
    pathname:'/store/[id]',params:{id:String(storeId),inquiry:'1',from:'notifications'}
   })}/>

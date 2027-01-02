@@ -120,7 +120,7 @@ export function parseMerchantAgreementVersions(value:unknown,id:number):Merchant
   if(!record(v)||Array.isArray(v)||Object.keys(v).length!==14||
    !isNonNilUuid(v.versionId)||v.storeId!==id||
    typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)||!isValidBps(v.commissionBps)||
-   v.commissionBasis!=='order_total'||v.collector!=='platform'||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash'&&v.paymentMode!=='mixed')||
+   v.commissionBasis!=='order_total'||(v.collector!=='platform'&&!(v.collector==='store'&&(v.paymentMode==='cash'||v.paymentMode==='choice')))||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash'&&v.paymentMode!=='mixed'&&v.paymentMode!=='choice')||
    v.rounding!=='truncate_minor'||v.scope!=='synthetic_preview'||
    typeof v.effectiveFrom!=='string'||typeof v.effectiveUntil!=='string'||
    !Number.isFinite(Date.parse(v.effectiveFrom))||!Number.isFinite(Date.parse(v.effectiveUntil))||
@@ -220,7 +220,7 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)+Number(item.paymentAllocation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)+Number(item.coupon!==undefined)+Number(item.measuredQuantity!==undefined)+Number(item.paymentAllocation!==undefined)+Number(item.refundAllocationPreview!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||
@@ -235,6 +235,16 @@ export function parseReturnPaymentEvidence(value:unknown,requireCouponEvidence=f
     BigInt(allocation.walletMinor)+BigInt(allocation.cashMinor)!==BigInt(item.orderTotalMinor)||
     (allocation.collectionEntryId!==null&&!storeId(allocation.collectionEntryId))||
     (item.paymentState==='settled'&&allocation.collectionEntryId===null))throw new ServiceError(503);
+  }
+  if(item.refundAllocationPreview!==undefined){
+   const preview=item.refundAllocationPreview, allocation=item.paymentAllocation;
+   if(!record(preview)||Object.keys(preview).length!==3||!record(allocation)||
+    item.paymentState!=='settled'||!storeId(allocation.walletMinor)||
+    !storeId(preview.amountMinor)||!nonnegativeMinor(preview.walletMinor)||!nonnegativeMinor(preview.cashMinor)||
+    BigInt(preview.walletMinor)+BigInt(preview.cashMinor)!==BigInt(preview.amountMinor)||
+    preview.walletMinor>allocation.walletMinor||!storeId(allocation.cashMinor)||preview.cashMinor>allocation.cashMinor||
+    BigInt(preview.walletMinor)*BigInt(item.orderTotalMinor)!==BigInt(preview.amountMinor)*BigInt(allocation.walletMinor))
+    throw new ServiceError(503);
   }
   if(item.measuredQuantity!==undefined){
    const m=parseMeasuredQuantity(item.measuredQuantity);

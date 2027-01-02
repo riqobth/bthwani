@@ -36,10 +36,12 @@ UPDATE commerce.orders SET handover_method='delivery',delivery_source='bthwani',
  delivery_service_area_id=910010,delivery_city_name='City',delivery_service_area_name='Area',
  delivery_address='Address',recipient_name='Recipient' WHERE id IN (910102,910103,910107,910108);
 INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
-VALUES('00000000-0000-4000-8000-000000910010',910010,'XTS',1250,'order_total','platform','mixed','truncate_minor',
+VALUES('00000000-0000-4000-8000-000000910010',910010,'XTS',1250,'order_total','platform',
+ CASE WHEN current_setting('bthwani.verify_choice_agreement',true)='on' THEN 'choice' ELSE 'mixed' END,'truncate_minor',
  tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
 INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
-VALUES('00000000-0000-4000-8000-000000910011',910010,'XTS',1250,'order_total','platform','cash','truncate_minor',
+VALUES('00000000-0000-4000-8000-000000910011',910010,'XTS',1250,'order_total','platform',
+ CASE WHEN current_setting('bthwani.verify_choice_agreement',true)='on' THEN 'choice' ELSE 'cash' END,'truncate_minor',
  tstzrange('2020-01-01','2100-01-01','[)'),'synthetic_preview');
 UPDATE finance.order_commission_terms SET source='preview_agreement',
  agreement_version_id='00000000-0000-4000-8000-000000910011' WHERE order_id IN (910103,910108);
@@ -64,6 +66,17 @@ UPDATE commerce.orders SET total_minor=800 WHERE id=910104;
 INSERT INTO finance.order_beneficiaries(order_id,merchant_id)
 SELECT id,910002 FROM commerce.orders WHERE id BETWEEN 910101 AND 910109;
 SET LOCAL session_replication_role=origin;
+
+DO $allocation$
+BEGIN
+ IF finance.exact_tender_allocation(200,250,150,250,150) IS DISTINCT FROM '{"walletMinor":125,"cashMinor":75}'::jsonb
+  OR finance.exact_tender_allocation(1,250,150,250,150) IS NOT NULL
+  OR finance.exact_tender_allocation(200,250,150,124,150) IS NOT NULL
+  OR finance.exact_tender_allocation(200,250,150,250,74) IS NOT NULL
+  OR finance.exact_tender_allocation(401,250,150,250,150) IS NOT NULL
+  OR finance.exact_tender_allocation(1,0,0,0,0) IS NOT NULL
+ THEN RAISE EXCEPTION 'Exact tender allocation invariant failed'; END IF;
+END $allocation$;
 
 DO $$
 DECLARE q jsonb; p uuid; n bigint; k bigint; prior jsonb;
@@ -198,6 +211,10 @@ BEGIN
   IF (finance.record_cod_collection_actual('00000000-0000-4000-8000-000000910005',n,
     ('00000000-0000-4000-8000-'||lpad((n+300)::text,12,'0'))::uuid,k)->>'amountMinor')::bigint IS DISTINCT FROM k
    THEN RAISE EXCEPTION 'COD collection failed %',n; END IF;
+  IF (finance.record_cod_collection_actual('00000000-0000-4000-8000-000000910005',n,
+    ('00000000-0000-4000-8000-'||lpad((n+300)::text,12,'0'))::uuid,k)->>'amountMinor')::bigint IS DISTINCT FROM k OR
+    finance.record_cod_collection_actual('00000000-0000-4000-8000-000000910005',n,gen_random_uuid(),k+1)<>'409'::jsonb
+   THEN RAISE EXCEPTION 'COD replay or amount fencing failed %',n; END IF;
   IF finance.order_payment_source(n) IS DISTINCT FROM (CASE WHEN n=910107 THEN 'mixed' ELSE 'cash' END)
    THEN RAISE EXCEPTION 'COD source evidence failed %',n; END IF;
   UPDATE commerce.orders SET status='completed' WHERE id=n;

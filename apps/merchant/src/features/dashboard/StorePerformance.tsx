@@ -1,11 +1,17 @@
+import Feather from '@expo/vector-icons/Feather';
 import {useEffect,useState} from 'react';
-import {AppState,useWindowDimensions} from 'react-native';
+import {AppState,Pressable,useWindowDimensions} from 'react-native';
+import {radii,spacing} from '@bthwani/design-system';
 import {formatMoney,type productClient,type Session,type StoreStockPriorities,type StorePerformanceDays} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui/components';
+import {useDesignTheme} from '@bthwani/ui/theme';
 import {useProductDateTime} from '@bthwani/ui/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
  completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
+const statusFilters:Record<keyof typeof labels,'pending'|'active'|'past'>={
+ pending:'pending',accepted:'active',ready:'active',completed:'past',cancelled:'past',rejected:'past',
+};
 const statuses=Object.keys(labels) as (keyof typeof labels)[];
 const periods:StorePerformanceDays[]=[7,30];
 const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'} as const;
@@ -13,6 +19,7 @@ const measuredLabels={mass:'الوزن',volume:'الحجم',length:'الطول'}
 type Read={client:ReturnType<typeof productClient>;session:Session;storeId:number;days:StorePerformanceDays;revision:number;data:StoreStockPriorities|null;receivedAt?:string};
 
 export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrders,busy:workspaceBusy}:{client:ReturnType<typeof productClient>;session:Session;storeId:number;onOpenStock:(id:number|'low'|'empty'|null)=>void;onOpenOrders:(filter:'all'|'active'|'pending'|'past')=>void;busy:boolean}){
+ const t=useDesignTheme();
  const formatDate=useProductDateTime();
  const {width,fontScale}=useWindowDimensions();
  const available=width/Math.max(1,fontScale);
@@ -59,9 +66,9 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="sm" alignItems="center">
     {periods.map(period=>
-     <Button key={period} compact selected={days===period} variant={days===period?'tonal':'ghost'}
+     <Button key={period} compact selected={days===period} variant={days===period?'tonal':'secondary'}
       onPress={()=>setDays(period)}>آخر {period} يومًا</Button>)}
-    <Button compact variant="ghost" disabled={!loaded||busy} onPress={()=>setRevision(n=>n+1)}>تحديث أداء المتجر</Button>
+    <Button compact variant="secondary" disabled={!loaded||busy} onPress={()=>setRevision(n=>n+1)}>تحديث أداء المتجر</Button>
    </Stack>
   </Stack>
   {!loaded?<Stack gap="sm">
@@ -84,16 +91,16 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
      <SectionTitle>أولويات مراجعة المخزون</SectionTitle>
      <Body size="caption" color="muted">نراجع أعلى خمسة أصناف حسب عدد الطلبات المكتملة خلال الفترة. تظهر العروض المفعّلة ذات المخزون المنخفض أو النافد، مع استبعاد الأصناف المقيسة أو المتغيرة.</Body>
      <Row gap="xs" flexWrap="wrap">
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('empty')}>كل الأصناف النافدة</Button>
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock('low')}>كل الأصناف منخفضة المخزون</Button>
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(null)}>مراجعة كل المخزون</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock('empty')}>كل الأصناف النافدة</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock('low')}>كل الأصناف منخفضة المخزون</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(null)}>مراجعة كل المخزون</Button>
      </Row>
      {!priorities?.length?<Body role="status" color="muted">لا توجد أولوية ضمن هذه الأصناف حسب القراءة الحالية.</Body>:
       priorities.map(item=><Stack key={item.itemId} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
        <Body emphasis="strong">{item.title} · {item.unit}</Body>
        <Body color="warning">{item.attention==='empty'?'المخزون نافد':'المخزون منخفض'} · المتاح {item.stockQty}</Body>
        <Body size="caption" color="muted">ورد في {item.orderCount} طلب مكتمل خلال الفترة.</Body>
-       <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض مخزون {item.title}</Button>
+       <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض مخزون {item.title}</Button>
       </Stack>)}
     </Stack>
     <Row flexWrap="wrap" gap="sm">
@@ -111,13 +118,20 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
        {row.map(key=>{
         const count=data.counts[key];
         const share=totalOrders>0?Math.round((count/totalOrders)*100):null;
-        return <Stack key={key} flex={1} testID={`performance-status-${key}`} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-         <Body size="caption" color="muted">{labels[key]}</Body>
+        return <Pressable key={key} testID={`performance-status-${key}`} accessibilityRole="button"
+         accessibilityLabel={`عرض ${labels[key]} (${count})`} disabled={workspaceBusy}
+         onPress={()=>onOpenOrders(statusFilters[key])}
+         style={({pressed})=>({flex:1,backgroundColor:pressed?t.control:t.canvas,borderWidth:1,borderColor:t.border,
+          borderRadius:radii.control,padding:spacing.md,gap:spacing.xs,opacity:workspaceBusy?0.5:1})}>
+         <Row alignItems="center" justifyContent="space-between" gap="xs">
+          <Body size="caption" color="muted">{labels[key]}</Body>
+          <Feather name="chevron-left" size={14} color={t.muted} accessible={false}/>
+         </Row>
          <Row alignItems="center" justifyContent="space-between" gap="xs">
           <SectionTitle>{count}</SectionTitle>
           {share!==null?<Body size="caption" color="muted">{share}%</Body>:null}
          </Row>
-        </Stack>;
+        </Pressable>;
        })}
       </Stack>)}
      <Body size="caption" color="muted">التصنيف حسب الحالة الحالية للطلبات المنشأة خلال الفترة.</Body>
@@ -126,7 +140,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
       {data.counts.pending>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('pending')}>طلبات بانتظار القبول</Button>:null}
       {data.counts.accepted+data.counts.ready>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('active')}>طلبات قيد التنفيذ</Button>:null}
       {data.counts.completed+data.counts.cancelled+data.counts.rejected>0?<Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('past')}>طلبات المتجر السابقة</Button>:null}
-      <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenOrders('all')}>كل طلبات المتجر</Button>
+      <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenOrders('all')}>كل طلبات المتجر</Button>
      </Row>
     </Stack>
     <Stack gap="sm">
@@ -150,7 +164,7 @@ export function StorePerformance({client,session,storeId,onOpenStock,onOpenOrder
         <Stack flex={1} gap="xs">
          <Body emphasis="strong">{item.title}</Body>
          <Body size="caption" color="muted">{item.orderCount} طلب · {item.unit}</Body>
-         <Button compact variant="ghost" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
+         <Button compact variant="secondary" disabled={workspaceBusy} onPress={()=>onOpenStock(item.itemId)}>عرض المخزون الحالي</Button>
         </Stack>
         <Stack alignItems="flex-end" gap="xs">
          <Body emphasis="strong">{item.quantity}</Body>

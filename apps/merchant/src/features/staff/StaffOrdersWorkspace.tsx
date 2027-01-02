@@ -204,7 +204,7 @@ function Orders({ client, session, storeId, onDenied }: Props) {
           <Row gap="sm">
             <Button
               disabled={!history.length}
-              variant="ghost"
+              variant="secondary"
               onPress={() => {
                 setBefore(history.at(-1));
                 setHistory((h) => h.slice(0, -1));
@@ -228,11 +228,11 @@ function Orders({ client, session, storeId, onDenied }: Props) {
         </>
       )}
       {!selected ? (
-        <Button variant="ghost" onPress={() => void load()}>
+        <Button compact variant="secondary" onPress={() => void load()}>
           تحديث الطلبات
         </Button>
       ) : null}
-      <Button variant="ghost" onPress={onDenied}>
+      <Button compact variant="secondary" onPress={onDenied}>
         تحديث صلاحيات المتاجر
       </Button>
     </Stack>
@@ -503,7 +503,7 @@ function OrderEditor({
               <Button disabled={!allowed} onPress={() => confirm(review)}>
                 تأكيد الإجراء
               </Button>
-              <Button variant="ghost" onPress={() => setReview(null)}>
+              <Button compact variant="secondary" onPress={() => setReview(null)}>
                 إلغاء
               </Button>
             </Stack>
@@ -545,7 +545,7 @@ function OrderEditor({
           )}
         </OrderSafetyGate>
       )}
-      <Button variant="ghost" disabled={busy} onPress={onClose}>
+      <Button compact variant="secondary" disabled={busy} onPress={onClose}>
         العودة للطلبات
       </Button>
     </Card>

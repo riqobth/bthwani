@@ -3,7 +3,7 @@ import {File} from 'expo-file-system';
 import {cleanPickedVisual} from './picked-visual-cleanup';
 
 export type ConversationVisual={mediaType:'image/jpeg'|'image/png'|'video/mp4';base64:string};
-const maxVisualBytes=1048576;
+const maxVisualBytes=5242880;
 
 function visualType(base64:string):ConversationVisual['mediaType']|undefined {
  try {
@@ -28,7 +28,7 @@ function readWebFile(file:Blob):Promise<string>{
 // The system picker grants access to the selected item only. Selection never sends it.
 async function pickVisual(imagesOnly:boolean):Promise<ConversationVisual|null>{
  const result=await ImagePicker.launchImageLibraryAsync({
-  mediaTypes:imagesOnly?['images']:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.8
+  mediaTypes:imagesOnly?['images']:['images','videos'],allowsMultipleSelection:false,allowsEditing:false,exif:false,base64:false,quality:0.35
  });
  if(result.canceled)return null;
  const asset=result.assets[0];
@@ -46,7 +46,8 @@ async function pickVisual(imagesOnly:boolean):Promise<ConversationVisual|null>{
   }
   if(!base64||base64.length>4*Math.ceil(maxVisualBytes/3))throw new Error('visual size');
   const mediaType=visualType(base64);
-  if(!mediaType||(asset.mimeType&&asset.mimeType!==mediaType)||
+  const normalizedMime=asset.mimeType==='image/jpg'?'image/jpeg':asset.mimeType;
+  if(!mediaType||(normalizedMime&&normalizedMime!==mediaType)||
    (asset.type==='video'&&mediaType!=='video/mp4')||(asset.type==='image'&&mediaType==='video/mp4'))throw new Error('visual format');
   return {mediaType,base64};
  } finally {

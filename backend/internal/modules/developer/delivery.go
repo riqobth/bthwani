@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 	"io"
 	"net"
 	"net/http"
@@ -95,7 +96,7 @@ func DeliverWebhook(
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 
-	resp, err := httpClient.Do(req)
+	resp, err := observability.DoDependency(&httpClient, req, observability.WebhookProvider)
 	if err != nil {
 		res := DeliveryResult{
 			EventID:        eventID,

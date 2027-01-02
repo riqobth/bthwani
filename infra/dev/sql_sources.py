@@ -3,7 +3,16 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
+
+
+def check_sqlc_version(base, executable):
+    """Reject generators that would change the project's committed bindings."""
+    version = (Path(base) / "sqlc-version").read_text().strip()
+    actual = subprocess.check_output([executable, "version"], text=True).strip()
+    if actual != f"v{version}":
+        raise SystemExit(f"sqlc {actual} does not match project version v{version}.")
 
 
 WRITES = re.compile(
@@ -44,11 +53,19 @@ def check_query_ownership(backend):
 
 def check_trigger_ownership(migrations):
     """Keep trigger definitions with the schema owning the affected table."""
-    trigger = re.compile(r"(?m)^CREATE (?:CONSTRAINT )?TRIGGER\s+\w+[^;]*?\bON\s+(\w+)\.", re.IGNORECASE)
+    header = re.compile(r"(?m)^CREATE (?:CONSTRAINT )?TRIGGER\s+\w+", re.IGNORECASE)
+    target_on = re.compile(r"\bON\s+(\w+)\.", re.IGNORECASE)
     for path in sorted(Path(migrations).glob("*.sql")):
-        for match in trigger.finditer(path.read_text()):
-            if not re.fullmatch(rf"\d+_triggers_{re.escape(match[1])}\.sql", path.name, re.IGNORECASE):
-                raise ValueError(f"Trigger on {match[1]} belongs in its domain's trigger migration: {path.name}")
+        source = path.read_text()
+        for match in header.finditer(source):
+            end = source.find(";", match.end())
+            statement = source[match.end() : len(source) if end == -1 else end]
+            on_match = target_on.search(statement)
+            if not on_match:
+                continue
+            table_schema = on_match[1]
+            if not re.fullmatch(rf"\d+_triggers_{re.escape(table_schema)}\.sql", path.name, re.IGNORECASE):
+                raise ValueError(f"Trigger on {table_schema} belongs in its domain's trigger migration: {path.name}")
 
 
 def check_definition_ownership(migrations):
@@ -91,7 +108,7 @@ def check_function_privileges(migrations):
         revokes = grants = 0
         for function in definitions:
             access = privileges.match(source, function.end())
-            arguments = re.sub(r"\s+DEFAULT\s+[^,]+(?=,|$)", "", function[2])
+            arguments = ",".join(part.split(" DEFAULT ", 1)[0].rstrip() for part in function[2].split(",")) if function[2].strip() else ""
             if not access or (access[1], access[2]) != (function[1], arguments):
                 raise ValueError(f"Missing or mismatched adjacent privileges for {function[1]} in {path.name}")
             if access[3] and (access[3], access[4]) != (access[1], access[2]):

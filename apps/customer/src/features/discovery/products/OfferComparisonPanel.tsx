@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
-import {AppState} from 'react-native';
+import {AppState,View} from 'react-native';
 import {formatMoney,ServiceError,type OfferComparison,type productClient} from '@bthwani/api-client';
-import {Banner,Body,Button,Card,ItemTitle,Stack} from '@bthwani/ui/components';
+import {Banner,Body,Button,Card,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 
 export type ComparisonSelection={storeId:number;itemId:number;title:string;storeName:string;measured:boolean};
 export function comparisonKey(item:Pick<ComparisonSelection,'storeId'|'itemId'>){
@@ -20,6 +20,7 @@ export function OfferComparisonPanel({api,selected,onRemove,onOpen}:{
  onRemove:(item:ComparisonSelection)=>void;onOpen:(store:number,item:number,measured:boolean)=>void;
 }){
  const [revision,setRevision]=useState(0);
+ const [wide,setWide]=useState(false);
  const [snapshot,setSnapshot]=useState<{key:string;results:Record<string,Result>}>();
  const selectionKey=selected.map(comparisonKey).join(',');
  useEffect(()=>{
@@ -55,19 +56,25 @@ export function OfferComparisonPanel({api,selected,onRemove,onOpen}:{
   <Body color="muted">اختر منتجين أو ثلاثة من نتائج البحث لمقارنة الخصائص والأسعار الحالية.</Body>
   {selected.length<2?<Body role="status">اختر منتجًا آخر لبدء المقارنة.</Body>:!results?
    <Body role="status">جارٍ تحديث المقارنة…</Body>:null}
+  <View onLayout={event=>setWide(event.nativeEvent.layout.width>=660)}>
+  <Stack flexDirection={wide?'row':'column'} gap="sm">
   {selected.map(item=>{
    const result=results?.[comparisonKey(item)];
-   return <Stack key={comparisonKey(item)} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+   return <Stack key={comparisonKey(item)} testID={`offer-comparison-item-${comparisonKey(item)}`} flex={wide?1:undefined} gap="xs" borderWidth={1} borderColor="border" radius="control" padding="sm">
     <Body emphasis="strong">{result?.status==='ready'?result.value.title:item.title} · {item.storeName}</Body>
     {result?.status==='ready'?<>
      <Body emphasis="strong">{formatMoney(result.value.priceMinor,result.value.currency)} لكل {priceUnit(result.value)}</Body>
      {attributes.length?attributes.map(key=><Body key={key}>{key} · {attributeText(Object.hasOwn(result.value.attributes,key)?result.value.attributes[key]:undefined)}</Body>):
       <Body color="muted">لا توجد خصائص مسجلة للمقارنة.</Body>}
-     <Button compact variant="secondary" onPress={()=>onOpen(item.storeId,item.itemId,item.measured)}>فتح العرض</Button>
     </>:result?<Banner tone="warning" role="status">{result.status==='unavailable'?'لم يعد العرض متاحًا للمقارنة.':'تعذر تحديث العرض. أعد المحاولة.'}</Banner>:null}
-    <Button compact variant="ghost" onPress={()=>onRemove(item)}>إزالة من المقارنة</Button>
+    <Row gap="xs" flexWrap="wrap">
+     {result?.status==='ready'?<Button compact variant="secondary" aria-label={`فتح العرض ${item.title}`} onPress={()=>onOpen(item.storeId,item.itemId,item.measured)}>فتح العرض</Button>:null}
+     <Button compact variant="ghost" aria-label={`إزالة من المقارنة ${item.title}`} onPress={()=>onRemove(item)}>إزالة من المقارنة</Button>
+    </Row>
    </Stack>
   })}
-  {selected.length>=2?<Button compact variant="secondary" onPress={()=>{setSnapshot(undefined);setRevision(n=>n+1)}}>تحديث المقارنة</Button>:null}
+  </Stack>
+  </View>
+  {selected.length>=2?<Row><Button compact variant="secondary" onPress={()=>{setSnapshot(undefined);setRevision(n=>n+1)}}>تحديث المقارنة</Button></Row>:null}
  </Card>;
 }

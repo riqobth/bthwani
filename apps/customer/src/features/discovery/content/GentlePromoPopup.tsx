@@ -51,6 +51,9 @@ export function GentlePromoPopup({
       testID="gentle-promo-popup"
       {...(Platform.OS === "web" ? { role: "region" as const, accessibilityLabel: "العرض الترويجي" } : {})}
       style={{
+        alignSelf: "flex-start",
+        width: "100%",
+        maxWidth: 560,
         backgroundColor: theme.tint,
         borderWidth: 1,
         borderColor: theme.border,
@@ -60,7 +63,7 @@ export function GentlePromoPopup({
     >
       <Stack gap="xs">
         <Row justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
-          <Body>{active.title}</Body>
+          <Body emphasis="strong">{active.title}</Body>
           <Button compact variant="ghost" onPress={close}>
             إغلاق العرض
           </Button>

@@ -5,6 +5,9 @@ SELECT EXISTS(
     WHERE l.provider_subject = $1 AND o.state = 'active'
 )::boolean AS active;
 
+-- name: AuthorizePlatformObservability :one
+SELECT identity.authorize_platform_observability(sqlc.arg(subject)::uuid)::boolean;
+
 -- name: ListOperatorMerchants :many
 SELECT id, person_id, state FROM operators.merchant_accounts ORDER BY id;
 
@@ -16,14 +19,14 @@ SELECT operators.set_merchant_state(sqlc.arg(operator_subject)::uuid, sqlc.arg(t
  sqlc.arg(new_state)::text)::bigint AS merchant_id;
 
 -- name: ListOperatorCaptains :many
-SELECT person_id, active FROM operators.captain_accounts ORDER BY person_id;
+SELECT person_id, active, service, requested_service FROM operators.captain_accounts ORDER BY person_id;
 
 -- name: GetOperatorCaptain :one
-SELECT person_id, active FROM operators.captain_accounts WHERE person_id = $1;
+SELECT person_id, active, service, requested_service FROM operators.captain_accounts WHERE person_id = $1;
 
 -- name: SetCaptainState :one
-SELECT operators.set_captain_state(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
- sqlc.arg(is_active)::boolean)::bigint AS person_id;
+SELECT operators.set_captain_service_state(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
+ sqlc.arg(is_active)::boolean, sqlc.narg(service)::text, sqlc.arg(reject_request)::boolean)::bigint AS person_id;
 
 -- name: GetAccountProfile :one
 SELECT person_id, merchant_state, captain_state, is_operator

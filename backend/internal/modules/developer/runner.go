@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riqobth/bthwani/backend/internal/platform/observability"
 )
 
 // ClaimedDelivery represents a leased webhook delivery attempt ready for dispatch.
@@ -118,7 +119,11 @@ func (r *DeliveryRunner) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
-		_, _ = r.ProcessOnce(ctx)
+		finish := observability.StartJob(ctx)
+		processed, err := r.ProcessOnce(ctx)
+		if processed > 0 || err != nil {
+			finish(err)
+		}
 		select {
 		case <-ctx.Done():
 			return

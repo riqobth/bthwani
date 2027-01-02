@@ -103,19 +103,26 @@ func (q *Queries) CancelExternalDelivery(ctx context.Context, arg CancelExternal
 }
 
 const captainAvailability = `-- name: CaptainAvailability :one
-SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+SELECT availability_revision, remaining_seconds, service, requested_service FROM fulfillment.captain_availability
 WHERE provider_subject = $1
 `
 
 type CaptainAvailabilityRow struct {
 	AvailabilityRevision int64
 	RemainingSeconds     int64
+	Service              string
+	RequestedService     string
 }
 
 func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtype.UUID) (CaptainAvailabilityRow, error) {
 	row := q.db.QueryRow(ctx, captainAvailability, providerSubject)
 	var i CaptainAvailabilityRow
-	err := row.Scan(&i.AvailabilityRevision, &i.RemainingSeconds)
+	err := row.Scan(
+		&i.AvailabilityRevision,
+		&i.RemainingSeconds,
+		&i.Service,
+		&i.RequestedService,
+	)
 	return i, err
 }
 
@@ -192,7 +199,7 @@ SELECT order_id, store_id, stage, revision, coalesce(handoff_code, '')::text AS 
        delivery_window_start, delivery_window_end,
        coalesce(custody_return_available,false)::boolean AS custody_return_available,
        targeted, vehicle_binding::jsonb AS vehicle_binding, assigned_vehicle::jsonb AS assigned_vehicle, CASE WHEN delivery_latitude IS NOT NULL AND delivery_longitude IS NOT NULL
-         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due
+         THEN jsonb_build_object('latitude',delivery_latitude,'longitude',delivery_longitude) END::jsonb AS delivery_pin, finance.captain_order_cash_due($1,order_id)::jsonb AS cash_due, coalesce(commerce.captain_on_way_request($1,order_id),'')::text AS on_the_way_request
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 AND stage IN ('offered','assigned','authorized','picked_up') ORDER BY order_id
 `
@@ -221,6 +228,7 @@ type CaptainTasksRow struct {
 	AssignedVehicle         []byte
 	DeliveryPin             []byte
 	CashDue                 []byte
+	OnTheWayRequest         string
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, subject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -256,6 +264,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, subject pgtype.UUID) ([]Capt
 			&i.AssignedVehicle,
 			&i.DeliveryPin,
 			&i.CashDue,
+			&i.OnTheWayRequest,
 		); err != nil {
 			return nil, err
 		}
@@ -973,6 +982,22 @@ func (q *Queries) ReofferAutomatic(ctx context.Context, arg ReofferAutomaticPara
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const requestCaptainService = `-- name: RequestCaptainService :one
+SELECT fulfillment.request_captain_service($1::uuid,$2::text)::jsonb AS result
+`
+
+type RequestCaptainServiceParams struct {
+	Subject pgtype.UUID
+	Service string
+}
+
+func (q *Queries) RequestCaptainService(ctx context.Context, arg RequestCaptainServiceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestCaptainService, arg.Subject, arg.Service)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const resolveDeliveryArrival = `-- name: ResolveDeliveryArrival :one

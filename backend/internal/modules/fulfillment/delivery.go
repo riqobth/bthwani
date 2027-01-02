@@ -46,6 +46,9 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 		Stage:    httpapi.CaptainTaskStage(row.Stage),
 		Revision: strconv.FormatInt(row.Revision, 10),
 	}
+	if row.OnTheWayRequest != "" && includeSource && row.DeliverySource.Valid && row.DeliverySource.String == "bthwani" && row.Stage != "offered" && !row.CustodyReturnAvailable {
+		task.OnTheWayRequest = &row.OnTheWayRequest
+	}
 	if row.Stage == "offered" {
 		task.OfferSeconds = &row.OfferSeconds
 		if row.Targeted.Valid && row.Targeted.Bool {
@@ -254,6 +257,8 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 404)
 	case next == -2:
 		httpapi.WriteError(w, 422)
+	case next == -3:
+		httpapi.WriteError(w, 402)
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
@@ -273,7 +278,7 @@ func (a Fulfillment) GetCaptainAvailability(w http.ResponseWriter, r *http.Reque
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	default:
-		httpapi.WriteJSON(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds})
+		httpapi.WriteJSON(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds, Service: httpapi.CaptainAvailabilityService(row.Service), RequestedService: httpapi.CaptainAvailabilityRequestedService(row.RequestedService)})
 	}
 }
 

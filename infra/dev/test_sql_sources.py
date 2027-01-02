@@ -1,8 +1,21 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from sql_sources import check_definition_ownership, check_function_privileges, check_query_ownership, check_schema, check_schema_state, check_trigger_ownership, check_write_ownership, refresh_schema_manifest
+from sql_sources import check_sqlc_version, check_definition_ownership, check_function_privileges, check_query_ownership, check_schema, check_schema_state, check_trigger_ownership, check_write_ownership, refresh_schema_manifest
+
+
+class SqlcVersionTests(unittest.TestCase):
+    def test_rejects_unqualified_generator(self):
+        with tempfile.TemporaryDirectory(prefix="bthwani-sqlc-version-") as temporary:
+            base = Path(temporary)
+            (base / "sqlc-version").write_text("1.31.1\n")
+            with patch("sql_sources.subprocess.check_output", return_value="v1.31.1\n"):
+                check_sqlc_version(base, "sqlc")
+            with patch("sql_sources.subprocess.check_output", return_value="v1.32.0\n"):
+                with self.assertRaisesRegex(SystemExit, "does not match project version"):
+                    check_sqlc_version(base, "sqlc")
 
 
 class MigrationManifestTests(unittest.TestCase):

@@ -9,7 +9,7 @@ DECLARE
  customer uuid:='00000000-0000-4000-8000-000000929001';
  agreement uuid:=gen_random_uuid(); pending uuid:=gen_random_uuid();
  funding uuid:=gen_random_uuid(); funding_b uuid:=gen_random_uuid();
- request uuid:=gen_random_uuid(); return_request uuid:=gen_random_uuid(); evidence jsonb; receipt jsonb; result jsonb; proposal jsonb;
+ request uuid:=gen_random_uuid(); return_request uuid:=gen_random_uuid(); evidence jsonb; receipt jsonb; result jsonb;
  first_order bigint; second_order bigint; epoch bigint; business_revision bigint;
 BEGIN
  INSERT INTO identity.people(id) VALUES(929010);
@@ -22,8 +22,7 @@ BEGIN
  VALUES(929002,929002,'00000000-0000-4000-8000-000000929011');
  SELECT generation INTO epoch FROM identity.staff_store_epochs WHERE store_id=929002;
  SELECT revision INTO business_revision FROM merchants.store_business_versions WHERE merchant_id=929002;
- evidence:=jsonb_build_object('fromVerificationRef',gen_random_uuid(),'fromConsentRef',gen_random_uuid(),
-  'toVerificationRef',gen_random_uuid(),'toConsentRef',gen_random_uuid(),'obligationsReviewRef',gen_random_uuid());
+ evidence:=jsonb_build_object('operatorConfirmed',true,'obligationsSnapshot',finance.store_transfer_obligations(929002,929002)::text);
  IF merchants.store_ownership_status(a,929002)<>'403'::jsonb
   OR merchants.transfer_store_ownership(a,929002,request,0,929002,929010,evidence,'Synthetic review')<>'403'::jsonb
   OR merchants.transfer_store_ownership(op,929002,request,0,929002,929010,'{}','Synthetic review')<>'400'::jsonb
@@ -54,23 +53,11 @@ BEGIN
  first_order:=commerce.create_order_with_tender(customer,929002,gen_random_uuid(),ARRAY[929002::bigint],ARRAY[1],
   'delivery',929002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false);
  IF first_order<=0 THEN RAISE EXCEPTION 'Initial checkout failed: %',first_order; END IF;
+ IF merchants.transfer_store_ownership(op,929002,request,0,929002,929010,'{}','Synthetic review')<>'400'::jsonb
+ THEN RAISE EXCEPTION 'Operator confirmation was not required'; END IF;
  IF merchants.transfer_store_ownership(op,929002,request,0,929002,929010,evidence,'Synthetic review')<>'409'::jsonb
- THEN RAISE EXCEPTION 'Unverified transfer was accepted'; END IF;
- proposal:=merchants.propose_store_transfer(op,929002,request,0,929002,929010,
-  (evidence->>'fromVerificationRef')::uuid,(evidence->>'toVerificationRef')::uuid,
-  (evidence->>'obligationsReviewRef')::uuid,'Synthetic review',
-  merchants.transfer_obligations_preview(op,929002)->>'obligationsSnapshot');
- IF proposal->>'verifiedByPersonId' IS NULL OR merchants.consent_store_transfer(customer,request)<>'404'::jsonb
-  OR merchants.transfer_store_ownership(op,929002,request,0,929002,929010,evidence,'Synthetic review')<>'409'::jsonb
- THEN RAISE EXCEPTION 'Proposal authorization or consent gate failed'; END IF;
- IF merchants.propose_store_transfer(op,929002,gen_random_uuid(),0,929002,929010,
-  gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Synthetic review','{}')<>'409'::jsonb
- THEN RAISE EXCEPTION 'Stale obligation snapshot accepted'; END IF;
- IF merchants.merchant_transfer_proposal(b)->>'requestId' IS DISTINCT FROM request::text
- THEN RAISE EXCEPTION 'New owner cannot read proposal'; END IF;
- PERFORM merchants.consent_store_transfer(a,request);
- proposal:=merchants.consent_store_transfer(b,request);
- evidence:=evidence || jsonb_build_object('fromConsentRef',proposal->>'fromConsentRef','toConsentRef',proposal->>'toConsentRef');
+ THEN RAISE EXCEPTION 'Stale obligations were accepted'; END IF;
+ evidence:=jsonb_build_object('operatorConfirmed',true,'obligationsSnapshot',finance.store_transfer_obligations(929002,929002)::text);
  receipt:=merchants.transfer_store_ownership(op,929002,request,0,929002,929010,evidence,'Synthetic review');
  IF receipt->>'revision' IS DISTINCT FROM '1'
   OR merchants.transfer_store_ownership(op,929002,request,0,929002,929010,evidence,'Synthetic review') IS DISTINCT FROM receipt
@@ -147,16 +134,7 @@ BEGIN
   'delivery',929002,'Address','Recipient','store',NULL,NULL,NULL,'wallet',false);
  IF second_order<=0 OR (SELECT merchant_id FROM finance.order_beneficiaries WHERE order_id=second_order)<>929010
  THEN RAISE EXCEPTION 'New checkout beneficiary failed: %',second_order; END IF;
- proposal:=merchants.propose_store_transfer(op,929002,return_request,1,929010,929002,
-  gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Synthetic return',
-  merchants.transfer_obligations_preview(op,929002)->>'obligationsSnapshot');
- IF proposal->>'requestId' IS DISTINCT FROM return_request::text
- THEN RAISE EXCEPTION 'Return proposal failed: %',proposal; END IF;
- PERFORM merchants.consent_store_transfer(b,return_request);
- proposal:=merchants.consent_store_transfer(a,return_request);
- evidence:=jsonb_build_object('fromVerificationRef',proposal->>'fromVerificationRef',
-  'toVerificationRef',proposal->>'toVerificationRef','obligationsReviewRef',proposal->>'obligationsReviewRef',
-  'fromConsentRef',proposal->>'fromConsentRef','toConsentRef',proposal->>'toConsentRef');
+ evidence:=jsonb_build_object('operatorConfirmed',true,'obligationsSnapshot',finance.store_transfer_obligations(929002,929010)::text);
  receipt:=merchants.transfer_store_ownership(op,929002,return_request,1,929010,929002,evidence,'Synthetic return');
  IF receipt->>'revision' IS DISTINCT FROM '2'
   OR (SELECT payment_mode FROM finance.checkout_agreement_at(929002,'USD',now())) IS NOT NULL

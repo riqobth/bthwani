@@ -63,8 +63,8 @@ def verify(execute, database):
             return sql(f"SET application_name='{name}'; SET ROLE scope_runtime; " + command)
 
 
-        def hold(name, command):
-            return named(name, "BEGIN; " + command + " SELECT pg_sleep(1.5); COMMIT;")
+        def hold(name, command, seconds=1.5):
+            return named(name, "BEGIN; " + command + f" SELECT pg_sleep({seconds}); COMMIT;")
 
 
         def run_races():
@@ -178,29 +178,13 @@ def verify(execute, database):
                     "INSERT INTO identity.identity_links(provider_subject,person_id) "
                     "VALUES('00000000-0000-4000-8000-000000929010',929010); "
                     "INSERT INTO merchants.merchants(id,person_id,state) VALUES(929010,929010,'active');")
-                # Prepare both competing intents and obtain consent from each owner.
-                sql(f"""DO $test$ DECLARE req uuid; p jsonb; snapshot text; BEGIN
-                    snapshot:=merchants.transfer_obligations_preview({OP},929002)->>'obligationsSnapshot';
-                    FOREACH req IN ARRAY ARRAY[{key(929123)}::uuid,{key(929125)}::uuid] LOOP
-                      p:=merchants.propose_store_transfer({OP},929002,req,0,929002,929010,
-                       gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Synthetic review',snapshot);
-                      IF p->>'requestId' IS DISTINCT FROM req::text THEN RAISE EXCEPTION 'Proposal failed: %',p; END IF;
-                      PERFORM merchants.consent_store_transfer('00000000-0000-4000-8000-000000929002',req);
-                      p:=merchants.consent_store_transfer('00000000-0000-4000-8000-000000929010',req);
-                      IF p->>'toConsentRef' IS NULL THEN RAISE EXCEPTION 'Consent failed'; END IF;
-                    END LOOP;
-                  END $test$;""")
+                snapshot = sql(f"SELECT merchants.transfer_obligations_preview({OP},929002)->>'obligationsSnapshot';")
                 def transfer(request):
-                    evidence = sql(f"SELECT jsonb_build_object('fromVerificationRef',p.from_verification_ref,"
-                        "'toVerificationRef',p.to_verification_ref,'obligationsReviewRef',p.obligations_review_ref,"
-                        "'fromConsentRef',f.consent_ref,'toConsentRef',t.consent_ref) "
-                        "FROM merchants.store_transfer_proposals p "
-                        "JOIN merchants.store_transfer_consents f ON f.request_id=p.request_id AND f.merchant_id=p.from_merchant_id "
-                        "JOIN merchants.store_transfer_consents t ON t.request_id=p.request_id AND t.merchant_id=p.to_merchant_id "
-                        f"WHERE p.request_id={key(request)};")
+                    evidence = json.dumps({"operatorConfirmed": True, "obligationsSnapshot": snapshot})
                     return (f"SELECT merchants.transfer_store_ownership({OP},929002,{key(request)},0,929002,929010,"
                             f"'{evidence}'::jsonb,'Synthetic review');")
-                transfer_holder = pool.submit(hold, "ownership-holder", transfer(929123))
+                # Three separate contenders must all be observed waiting on this transaction.
+                transfer_holder = pool.submit(hold, "ownership-holder", transfer(929123), 5)
                 sleeping("ownership-holder", transfer_holder)
                 transfer_checkout = pool.submit(named, "ownership-checkout", checkout(929124))
                 transfer_competing = pool.submit(named, "ownership-competing", transfer(929125))

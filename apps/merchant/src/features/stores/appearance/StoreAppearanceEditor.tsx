@@ -1,8 +1,8 @@
 import type {CatalogPreviewOffer} from '../../catalog/offers/CatalogExperience';
 import {CatalogExperience} from '../../catalog/offers/CatalogExperience';
 import {useEffect,useRef,useState} from 'react';
-import {defaultStoreAppearance,storeSections,sameStoreAppearance,moveStoreSection,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
-import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui/components';
+import {allowedStoreSections,defaultStoreAppearance,storeSectionLabels,storeSections,sameStoreAppearance,moveStoreSection,toggleStoreSection,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient,type PublishedStore,type PublicStoreMedia} from '@bthwani/api-client';
+import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui/components';
 import {StorefrontIdentity,StorefrontSurface} from '@bthwani/ui/storefront-header';
 import {AccentPresets} from '../../appearance/AccentPresets';
 
@@ -75,7 +75,11 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  return <Card gap="md">
   <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
    <ItemTitle>مظهر المتجر</ItemTitle>
-   {data?<Badge tone={data.state==='published'?'success':data.state==='submitted'?'warning':'neutral'}>{data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Badge>:null}
+   {data?<Row gap="xs" alignItems="center" flexWrap="wrap">
+    {dirty?<Badge tone="warning">تعديلات غير محفوظة</Badge>:null}
+    {data.publishedRevision!==null?<Badge tone="neutral">{`النسخة المنشورة ${data.publishedRevision}`}</Badge>:null}
+    <Badge tone={data.state==='published'?'success':data.state==='submitted'?'warning':'neutral'}>{data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Badge>
+   </Row>:null}
   </Row>
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
@@ -90,21 +94,42 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
     variant={draft.template===template?'tonal':'secondary'} disabled={locked} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
    <Body emphasis="strong">ترتيب الأقسام الاختيارية</Body>
    {reorderMessage?<Banner tone="info" role="status">{reorderMessage}</Banner>:null}
-   {(()=>{const sections=storeSections(draft);return sections.map((section,index)=>{
-    const label=section==='campaigns'?'العروض المروّجة':'حزم المتجر';
-    const short=section==='campaigns'?'العروض':'الحزم';
-    const move=(offset:-1|1)=>{
-     const next=moveStoreSection(draft,section,offset);
-     setDraft(next);
-     const pos=storeSections(next).indexOf(section)+1;
-     setReorderMessage(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
-    };
-    return <Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
-     <Body>{label}</Body>
-     <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم {short}</Button>
-     <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير {short}</Button>
-    </Row>;
-   });})()}
+   {(()=>{
+    const sections=storeSections(draft);
+    const available=allowedStoreSections.filter(s=>!sections.includes(s));
+    return <>
+     {sections.map((section,index)=>{
+      const label=storeSectionLabels[section];
+      const move=(offset:-1|1)=>{
+       const next=moveStoreSection(draft,section,offset);
+       setDraft(next);
+       const pos=storeSections(next).indexOf(section)+1;
+       setReorderMessage(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
+      };
+      return <Stack key={section} gap="xs" padding="sm" background="canvas" radius="medium" borderWidth={1} borderColor="border">
+       <Row gap="xs" alignItems="center">
+        <Badge tone="neutral">{`${index+1}`}</Badge>
+        <Body emphasis="strong">{label}</Body>
+       </Row>
+       <Row gap="xs" flexWrap="wrap">
+        <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم</Button>
+        <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير</Button>
+        <Button compact variant="ghost" disabled={locked||sections.length<=1} onPress={()=>{
+         setDraft(toggleStoreSection(draft,section));
+         setReorderMessage(`أُخفي قسم ${label} من المسودة.`);
+        }}>إخفاء</Button>
+       </Row>
+      </Stack>;
+     })}
+     {available.length>0?<Row gap="xs" alignItems="center" flexWrap="wrap">
+      <Body size="caption" color="muted">إضافة قسم:</Body>
+      {available.map(section=><Button key={section} compact variant="tonal" disabled={locked} onPress={()=>{
+       setDraft(toggleStoreSection(draft,section));
+       setReorderMessage(`أُضيف قسم ${storeSectionLabels[section]} إلى المسودة.`);
+      }}>+ {storeSectionLabels[section]}</Button>)}
+     </Row>:null}
+    </>;
+   })()}
    <Field label="اللون بصيغة HEX" value={draft.accent} disabled={locked} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
    <AccentPresets value={draft.accent} disabled={locked} onSelect={accent=>setDraft({...draft,accent})}/>
    {validStoreAppearance(draft)?<><Body emphasis="strong">معاينة رأس المتجر</Body><StorefrontSurface appearance={draft}>

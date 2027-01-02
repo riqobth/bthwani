@@ -5,13 +5,9 @@ import {
   ServiceError,
   parseCoordinatePairInput,
   parcelQuoteExpired,
-  parseParcelWeightInput,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
-  type ParcelItemType,
-  type ParcelPolicy,
   type ParcelRequest,
-  type ParcelSizeClass,
   type Session,
 } from '@bthwani/api-client';
 import {
@@ -45,7 +41,7 @@ function requiredParcelPin(latitude: string, longitude: string): { lat: number; 
 }
 
 type PendingParcel = CreateParcelRequestInput;
-export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+export function ParcelsContent({ client, session, scope, historyOnly=false }: { client: Client; session: Session; scope: string; historyOnly?: boolean }) {
   const verifyDeviceAction=useDeviceActionVerification();
   const [pending, setPending] = useState<PendingParcel>();
   const [checkpointId, setCheckpointId] = useState<string>();
@@ -58,9 +54,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
   const areas = areaRead.areas;
-  const [parcelPolicy, setParcelPolicy] = useState<ParcelPolicy | null>();
   const savedAddresses = useServiceAddresses(client, session);
-  const { pickup, dropoff, changeLocation, changeArea, setAccessNote, setPin, selectAddress,
+  const { pickup, dropoff, changeAddressText, changeArea, setAccessNote, setPin, selectAddress,
     reconcileAreas, resetDetails, swap } = useTransportLocations();
   const { areaId: pickupAreaId, address: pickupAddress, accessNote: pickupAccessNote,
     latitude: pickupLat, longitude: pickupLng } = pickup;
@@ -76,10 +71,6 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
 
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
-  const [itemType, setItemType] = useState<ParcelItemType | null>(null);
-  const [sizeClass, setSizeClass] = useState<ParcelSizeClass | null>(null);
-  const [weightKg, setWeightKg] = useState('');
-  const [fragile, setFragile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -116,13 +107,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setAreaRead({ status: 'loading', areas: [] });
     resetPolling();
     setLoading(true);
-    setParcelPolicy(undefined);
     setError('');
     try {
-      const [parcelsRes, areasRes, policyRes] = await Promise.allSettled([
+      const [parcelsRes, areasRes] = await Promise.allSettled([
         fetchPage(),
         client.listActiveServiceAreas(),
-        client.customerParcelPolicy(session),
       ]);
       if (generation !== loadGeneration.current) return;
       const errors: string[] = [];
@@ -140,21 +129,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       } else {
         setAreaRead({ status: 'failed', areas: [] });
       }
-      if (policyRes.status === 'fulfilled') {
-        const policy = policyRes.value;
-        setParcelPolicy(policy);
-        if (policy) {
-          setItemType(value => value && !policy.allowedItemTypes.includes(value) ? null : value);
-          setSizeClass(value => value && !policy.allowedSizeClasses.includes(value) ? null : value);
-        }
-      } else {
-        errors.push('تعذّر تحميل سياسة وصل لي.');
-      }
       setError(errors.length ? errors.join(' ') : message);
     } finally {
       if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [client, session, resetPolling, fetchPage, history.firstPage, reconcileAreas]);
+  }, [client, resetPolling, fetchPage, history.firstPage, reconcileAreas]);
 
   useEffect(() => {
     void load();
@@ -167,10 +146,6 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     resetDetails();
     setRecipientName('');
     setDescription('');
-    setItemType(null);
-    setSizeClass(null);
-    setWeightKg('');
-    setFragile(false);
     setNotice(`تم تأكيد طلب وصل لي #${receipt.id}.`);
     try {
       clearServiceCheckpoint('parcel', scope, requestId);
@@ -220,21 +195,6 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الغرض.');
       return;
     }
-    const parsedWeight = parseParcelWeightInput(weightKg);
-    if (!pending && parcelPolicy === undefined) {
-      setError('تعذّر التحقق من سياسة وصل لي. حدّث البيانات قبل الإرسال.');
-      return;
-    }
-    if (!pending && parcelPolicy && (!itemType || !parcelPolicy.allowedItemTypes.includes(itemType) ||
-        !sizeClass || !parcelPolicy.allowedSizeClasses.includes(sizeClass) ||
-        parsedWeight === null || parsedWeight === 'invalid' || parsedWeight > parcelPolicy.maxWeightGrams)) {
-      setError('اختر النوع والحجم المسموحين وأدخل وزنًا ضمن الحد المحدد.');
-      return;
-    }
-    if (!pending && parsedWeight === 'invalid') {
-      setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
-      return;
-    }
     if (!pending && (!pickupPin || !dropoffPin)) {
       setError('اختر نقطة الاستلام ونقطة التسليم من الخريطة أو أدخل إحداثيات كل نقطة يدويًا.');
       return;
@@ -254,10 +214,6 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         dropoffLongitude: dropoffPin.lng,
         recipientName: recipientName.trim(),
         parcelDescription: description.trim(),
-        ...(itemType ? { itemType } : {}),
-        ...(sizeClass ? { sizeClass } : {}),
-        ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
-        ...(fragile ? { fragile: true } : {}),
         ...(pickupAccessNote.trim() ? { pickupAccessNote: pickupAccessNote.trim() } : {}),
         ...(dropoffAccessNote.trim() ? { dropoffAccessNote: dropoffAccessNote.trim() } : {}),
       };
@@ -315,9 +271,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency ||
           (updated.quoteExpiresAt??null)!==(row.quoteExpiresAt??null)) throw new ServiceError(503);
       setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
-      setNotice('تمت الموافقة على عرض السعر.');
+      setNotice('تم الدفع من الرصيد. بانتظار الكابتن.');
     } catch (e) {
-      if (e instanceof ServiceError && e.status === 409) {
+      if (e instanceof ServiceError && e.status === 402) {
+        setError('الرصيد غير كافٍ. أضف رصيدًا ثم راجع عرض السعر مجددًا.');
+      } else if (e instanceof ServiceError && e.status === 409) {
         await load('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.');
       } else {
         try {
@@ -327,7 +285,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           const found = current.find(item => item.id === row.id);
           if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency &&
               (found.quoteExpiresAt??null)===(row.quoteExpiresAt??null)) {
-            setNotice('تمت الموافقة على عرض السعر.');
+            setNotice('تم الدفع من الرصيد. بانتظار الكابتن.');
           } else setError('لم تتأكد الموافقة. راجع حالة العرض قبل المحاولة.');
         } catch {
           setRows(null);
@@ -407,8 +365,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   function searchHistory(value:string) { history.setQuery(value); }
 
   return (
-    <Stack gap="lg" testID="customer-parcels-panel">
-      <ParcelRequestForm
+    <Stack flex={historyOnly?undefined:1} gap="sm" testID="customer-parcels-panel">
+      {!historyOnly?<ParcelRequestForm
         areaRead={areaRead}
         areas={areas}
         savedAddresses={savedAddresses}
@@ -424,22 +382,13 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           if (side === 'dropoff') setRecipientName(item.recipientName);
         }}
         onChangeArea={changeArea}
-        onChangeLocation={changeLocation}
+        onChangeAddress={changeAddressText}
         onSetAccessNote={setAccessNote}
         onSetPin={setPin}
         recipientName={recipientName}
         setRecipientName={setRecipientName}
         description={description}
         setDescription={setDescription}
-        parcelPolicy={parcelPolicy}
-        itemType={itemType}
-        setItemType={setItemType}
-        sizeClass={sizeClass}
-        setSizeClass={setSizeClass}
-        weightKg={weightKg}
-        setWeightKg={setWeightKg}
-        fragile={fragile}
-        setFragile={setFragile}
         busy={busy}
         loading={loading}
         restoring={restoring}
@@ -451,9 +400,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         error={error}
         onSubmit={() => void submit()}
         onRestore={() => void restore(checkpointId)}
-      />
+      />:null}
 
-      <Card>
+      {historyOnly?<Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>طلبات وصل لي السابقة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
@@ -494,7 +443,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         )}
         {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
         {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض طلبات وصل لي سابقة إضافية</Button> : null}
-      </Card>
+      </Card>:null}
     </Stack>
   );
 }

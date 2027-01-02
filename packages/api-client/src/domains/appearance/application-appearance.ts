@@ -3,14 +3,14 @@ import type {Session} from '../identity/contracts';
 import type {components} from '../../generated/api.generated.ts';
 import {ServiceError} from '../../service-error';
 import {record} from '../../validation/primitives';
-import {validStoreAppearance} from './store-appearance';
+import {validStoreAppearance,type StoreAppearance} from './store-appearance';
 function validApplicationAccent(value:unknown):value is string{return validStoreAppearance({template:'classic',accent:value})}
 
 export type AppearanceApp='customer'|'merchant'|'captain'|'operator';
 export type ApplicationAppearance=components['schemas']['ApplicationAppearance'];
 export type ApplicationAppearanceState=components['schemas']['ApplicationAppearanceState'];
-export type StoreDefaultsState=components['schemas']['StoreDefaultsState'];
-export type StoreDefaultsChange=components['schemas']['StoreDefaultsChange'];
+export type StoreDefaultsState=Omit<components['schemas']['StoreDefaultsState'],'draft'|'published'>&{draft:StoreAppearance;published:StoreAppearance};
+export type StoreDefaultsChange=Omit<components['schemas']['StoreDefaultsChange'],'value'>&{value?:StoreAppearance};
 export type PersonalAppearance=components['schemas']['PersonalAppearance'];
 export type ApplicationAppearanceChange=components['schemas']['ApplicationAppearanceChange'];
 function rev(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
@@ -59,7 +59,7 @@ export function applicationAppearanceOperations({api,headers,writeHeaders,bounde
    if(!rev(body.revision)||(body.command==='save')!==!!body.value||
     (body.value&&!validStoreAppearance(body.value))||(body.command==='restore')!==!!body.restoreRevision||
     (body.restoreRevision&&(!rev(body.restoreRevision)||body.restoreRevision==='0')))throw new ServiceError(400);
-   const r=await api.POST('/operator/appearance/store-default',{signal,headers:writeHeaders(s),body});
+   const r=await api.POST('/operator/appearance/store-default',{signal,headers:writeHeaders(s),body:body as components['schemas']['StoreDefaultsChange']});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const next=storeDefaultsState(r.data);if(BigInt(next.revision)!==BigInt(body.revision)+1n)throw new ServiceError(503);return next;
   }),

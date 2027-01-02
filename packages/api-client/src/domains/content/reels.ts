@@ -15,7 +15,8 @@ export type ReviewOperatorReelInput = components["schemas"]["ReviewOperatorReelB
 export type SubmitStoreReelInput = components["schemas"]["SubmitStoreReelBody"];
 
 const origins = new Set<string>(["operator", "merchant"]);
-const targetTypes = new Set<string>(["store", "product", "offer"]);
+const targetTypes = new Set<string>(["store", "product", "offer", "reservation_offer"]);
+const merchantTargetTypes = new Set<string>(["store", "product", "offer"]);
 const statuses = new Set<string>(["draft", "pending_review", "published", "rejected", "taken_down"]);
 const reviewActions = new Set<string>(["publish", "reject", "take_down", "update_placement"]);
 const hexSha = /^[0-9a-f]{64}$/;
@@ -57,7 +58,8 @@ export function parseManagedDiscoveryReel(value: unknown): ManagedDiscoveryReel 
     (value.reviewedAt !== null && typeof value.reviewedAt !== "string") ||
     (value.reviewNote !== null && typeof value.reviewNote !== "string") ||
     typeof value.revision !== "number" || !Number.isInteger(value.revision) || value.revision < 1 ||
-    typeof value.destinationEligible !== "boolean"
+    typeof value.destinationEligible !== "boolean" ||
+    (value.reservationOfferTitle !== null && typeof value.reservationOfferTitle !== "string")
   ) {
     throw new ServiceError(503);
   }
@@ -73,27 +75,30 @@ export function reelOperations(context: ClientContext) {
       `${apiUrl}/content/reels/${id}/cover/${digest}`,
     operatorReelVideoUrl: (id: number, digest: string) =>
       `${apiUrl}/operator/content/reels/${id}/video/${digest}`,
-    listPublishedReels: (limit = 20) =>
+    listPublishedReels: (requestedTargetTypes: DiscoveryReelTargetType[], limit = 20) =>
       bounded(async (signal) => {
-        if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new ServiceError(400);
-        const r = await api.GET("/content/reels", { signal, params: { query: { limit } } });
+        if (!Number.isInteger(limit) || limit < 1 || limit > 50 || !requestedTargetTypes.length ||
+          new Set(requestedTargetTypes).size !== requestedTargetTypes.length || requestedTargetTypes.some((type) => !targetTypes.has(type))) throw new ServiceError(400);
+        const r = await api.GET("/content/reels", { signal, params: { query: { limit, targetTypes: requestedTargetTypes } } });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parsePublicDiscoveryReel);
       }),
-    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50, before?: number) =>
+    listOperatorReels: (s: Session, status?: DiscoveryReelStatus, limit = 50, before?: number, service?: 'shopping' | 'reservations') =>
       bounded(async (signal) => {
-        if ((status !== undefined && !statuses.has(status)) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !storeId(before))) {
+        if ((status !== undefined && !statuses.has(status)) || (service !== undefined && service !== 'shopping' && service !== 'reservations') || !Number.isInteger(limit) || limit < 1 || limit > 100 || (before !== undefined && !storeId(before))) {
           throw new ServiceError(400);
         }
         const r = await api.GET("/operator/content/reels", {
           signal,
           headers: headers(s),
-          params: { query: { status, limit, before } },
+          params: { query: { status, limit, before, ...(service ? { service } : {}) } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseManagedDiscoveryReel);
+        const rows = r.data.map(parseManagedDiscoveryReel);
+        if (service && rows.some(row => (row.targetType === 'reservation_offer') !== (service === 'reservations'))) throw new ServiceError(503);
+        return rows;
       }),
     createOperatorReel: (s: Session, body: CreateOperatorReelInput) =>
       bounded(async (signal) => {
@@ -141,7 +146,7 @@ export function reelOperations(context: ClientContext) {
       }),
     submitStoreReel: (s: Session, id: number, body: SubmitStoreReelInput) =>
       bounded(async (signal) => {
-        if (!storeId(id) || !targetTypes.has(body.targetType) || !storeId(body.targetId) || !body.rightsConfirmed) {
+        if (!storeId(id) || !merchantTargetTypes.has(body.targetType) || !storeId(body.targetId) || !body.rightsConfirmed) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/stores/{id}/reels", {

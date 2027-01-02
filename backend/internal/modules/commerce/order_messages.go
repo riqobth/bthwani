@@ -99,7 +99,7 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000,
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 7000000,
 		[]string{"requestId", "body"}, []string{"audioType", "audioBase64", "documentBase64", "visualType", "visualBase64"})
 	requestID, idOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
@@ -157,7 +157,7 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 }
 
 func validOrderAudio(media string, content []byte) bool {
-	if len(content) < 12 || len(content) > 1048576 {
+	if len(content) < 12 || len(content) > 5242880 {
 		return false
 	}
 	switch media {

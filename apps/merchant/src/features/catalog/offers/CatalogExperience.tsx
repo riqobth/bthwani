@@ -82,8 +82,7 @@ export function CatalogExperience({item,items,onClose,store,imageAccess}:{item:C
   <ScrollView contentContainerStyle={{padding:20,gap:16}}>
    <Stack testID="catalog-experience" gap="md">
     {store?<StorefrontSurface shopping appearance={appearance??store.appearance}>
-     <StorefrontHeader shopping coverUri={store.media?.cover&&store.mediaImageUri&&store.snapshot?store.mediaImageUri(store.snapshot.id,'cover',store.media.cover.digest):undefined}
-      coverAlt={store.media?.cover?.alt} name={store.name} subtitle={store.snapshot?`${store.snapshot.activity} · ${store.snapshot.city}`:'واجهة المتجر'}
+     <StorefrontHeader shopping name={store.name} subtitle={store.snapshot?`${store.snapshot.activity} · ${store.snapshot.city}`:'واجهة المتجر'}
       appearance={appearance??store.appearance} logoUri={store.media?.logo&&store.mediaImageUri&&store.snapshot?store.mediaImageUri(store.snapshot.id,'logo',store.media.logo.digest):undefined}
       logoAlt={store.media?.logo?.alt} cartCount={cartItems.reduce((sum,offer)=>sum+quantity(offer.id),0)} backLabel="العودة من المعاينة" onBack={onClose} busy={false}
       onSearch={()=>setPanel(panel==='search'?null:'search')} onCart={()=>setPanel(panel==='cart'?null:'cart')} onAccount={()=>setPanel('account')}

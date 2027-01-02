@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	identityqueries "github.com/riqobth/bthwani/backend/internal/modules/identity/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -35,8 +36,10 @@ func merchantAccountFromRow(v identityqueries.OperatorsMerchantAccount) httpapi.
 
 func captainAccountFromRow(v identityqueries.OperatorsCaptainAccount) httpapi.CaptainAccount {
 	return httpapi.CaptainAccount{
-		PersonId: v.PersonID,
-		Active:   v.Active,
+		PersonId:         v.PersonID,
+		Active:           v.Active,
+		Service:          httpapi.CaptainAccountService(v.Service),
+		RequestedService: httpapi.CaptainAccountRequestedService(v.RequestedService),
 	}
 }
 
@@ -128,12 +131,22 @@ func (a Identity) SetCaptainState(w http.ResponseWriter, r *http.Request, person
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var service pgtype.Text
+	if input.Service != nil {
+		service = pgtype.Text{String: string(*input.Service), Valid: true}
+	}
+	rejectRequest := input.RejectRequest != nil && *input.RejectRequest
 	res, err := a.queries.SetCaptainState(r.Context(), identityqueries.SetCaptainStateParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetPerson:    personId,
 		IsActive:        input.Active,
+		Service:         service,
+		RejectRequest:   rejectRequest,
 	})
+	var dbErr *pgconn.PgError
 	switch {
+	case errors.As(err, &dbErr) && dbErr.Code == "40001":
+		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	case res == -2:

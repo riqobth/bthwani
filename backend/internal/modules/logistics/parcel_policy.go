@@ -91,7 +91,7 @@ func (l *Logistics) PublishOperatorParcelPolicy(w http.ResponseWriter, r *http.R
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "expectedVersion", "allowedItemTypes", "allowedSizeClasses", "maxWeightGrams", "returnReasons")
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 8192, "requestId", "expectedVersion", "allowedItemTypes", "allowedSizeClasses", "maxWeightGrams", "allowFragile", "returnReasons")
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return
@@ -104,10 +104,11 @@ func (l *Logistics) PublishOperatorParcelPolicy(w http.ResponseWriter, r *http.R
 	}
 	version, vok := httpapi.ParseStrictInt64(fields["expectedVersion"], 0, 9007199254740990)
 	weight, wok := httpapi.ParseStrictInt32(fields["maxWeightGrams"], 1, 500000)
+	allowFragile, fok := fields["allowFragile"].(bool)
 	items, iok := parcelPolicyChoices(fields["allowedItemTypes"], parcelPolicyItemTypes, false)
 	sizes, sok := parcelPolicyChoices(fields["allowedSizeClasses"], parcelPolicySizeClasses, false)
 	reasons, rok := parcelPolicyChoices(fields["returnReasons"], parcelPolicyReturnReasons, true)
-	if !vok || !wok || !iok || !sok || !rok {
+	if !vok || !wok || !fok || !iok || !sok || !rok {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -118,6 +119,7 @@ func (l *Logistics) PublishOperatorParcelPolicy(w http.ResponseWriter, r *http.R
 		AllowedItemTypes:   items,
 		AllowedSizeClasses: sizes,
 		MaxWeightGrams:     weight,
+		AllowFragile:       allowFragile,
 		ReturnReasons:      reasons,
 	})
 	writeParcelPolicyResult(w, raw, err)

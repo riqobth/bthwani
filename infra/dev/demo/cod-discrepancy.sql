@@ -22,7 +22,7 @@ BEGIN
   RETURN;
  END IF;
  SELECT id INTO STRICT category FROM merchants.discovery_categories
-  WHERE name_ar='فئة مخبز التجربة المحلية' AND destination='stores' AND active;
+  WHERE name_ar='المخابز التجريبية' AND destination='stores' AND active;
  SELECT id INTO STRICT city FROM geography.cities WHERE name='مدينة تجربة التوصيل';
  SELECT id INTO STRICT area FROM geography.service_areas WHERE name='منطقة تجربة التوصيل' AND active;
  SELECT s.variant_id INTO STRICT variant FROM catalog.store_skus s

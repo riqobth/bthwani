@@ -1,4 +1,5 @@
-import { ServiceError, type ReviewedCheckout, type Session } from '@bthwani/api-client';
+import { InsufficientWalletBalanceError, ServiceError, type ReviewedCheckout, type Session } from '@bthwani/api-client';
+import { uuid } from 'expo';
 import type { Client, Commit } from '@bthwani/ui/delivery-board';
 import {useDeviceActionVerification} from '@bthwani/ui/device-action';
 import { confirmationFeedback } from '@bthwani/ui/feedback';
@@ -7,7 +8,10 @@ import { useEffect, useState } from 'react';
 import { retireReviewedCart, type Cart } from '../cart/cart';
 import { recordRecoveredReviewOutcome, recordReviewOutcome, type BasketReviewFlow } from './basket-review-flow';
 import { closeAndReadCheckout } from './close-checkout';
+import { recoverCheckoutReceipt } from './recover-checkout';
 import type { CustomerPage } from '../home/CustomerNavigation';
+import { canPayOrder } from '../orders/order-action';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 
 type JourneyList = Awaited<ReturnType<Client['checkoutJourneyHistory']>>;
 
@@ -35,7 +39,7 @@ export function useStoreCheckout({
  const [recentReceipt, setRecentReceipt] = useState<{ scope: string; id: number }>();
  const confirmed = recentReceipt?.scope === scope ? recentReceipt : undefined;
  const [recoveryView, setRecoveryView] = useState<{ scope: string; requestId: string | null }>();
- const [measuredRecovery, setMeasuredRecovery] = useState<{ scope: string; body: ReviewedCheckout }>();
+ const [localRecovery, setLocalRecovery] = useState<{ scope: string; body: ReviewedCheckout }>();
  const activeAttempts = scope ? pending : [];
  const recovery = recoveryView?.scope === scope ? recoveryView : undefined;
  // A saved attempt owns its Store, not the rest of the Customer workspace.
@@ -46,8 +50,8 @@ export function useStoreCheckout({
    : recovery
     ? activeAttempts.find(attempt => attempt.requestId === recovery.requestId)
     : activeAttempts[0];
- const localRetry = shop === undefined && page === 'home' && measuredRecovery?.scope === scope &&
-  recovery?.requestId === measuredRecovery?.body.requestId ? measuredRecovery?.body : undefined;
+ const localRetry = shop === undefined && page === 'home' && localRecovery?.scope === scope &&
+  recovery?.requestId === localRecovery?.body.requestId ? localRecovery?.body : undefined;
  const retry = savedRetry ?? localRetry;
  const localOnly = !!localRetry && !savedRetry;
 
@@ -63,7 +67,7 @@ export function useStoreCheckout({
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
  useEffect(() => {
   setRecoveryView(undefined);
-  setMeasuredRecovery(undefined);
+  setLocalRecovery(undefined);
   setBlockedReview(undefined);
  }, [owner]);
 
@@ -86,7 +90,7 @@ export function useStoreCheckout({
   recovered = false,
  ) {
   if (!scope) return `تم تسجيل الطلب رقم ${orderId}. راجع طلباتك.`;
-  setMeasuredRecovery(undefined);
+  setLocalRecovery(undefined);
   confirmationFeedback();
   setRecentReceipt({ scope, id: orderId });
   setReviewFlow(current => recovered
@@ -100,15 +104,36 @@ export function useStoreCheckout({
    changedCart = next === current && Object.keys(current).length > 0;
    return next;
   });
-  router.replace('/');
-  onRefresh();
-  const confirmedText = `تم تسجيل الطلب رقم ${orderId} • راجع تفاصيله في طلباتي.`;
-  if (!retiredCart) return `${confirmedText} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`;
+  let confirmedText = `تم تسجيل الطلب رقم ${orderId}.`;
+  // Automatically hold the wallet amount when the order was just confirmed with wallet/mixed payment.
+  if (!recovered && reviewed.paymentMode !== 'cash') {
+   try {
+    const order = await client.customerOrderByID(session, orderId, true, true);
+    if (order && canPayOrder(order)) {
+     await client.pay(session, order, uuid.v4());
+     confirmedText = `تم تأكيد الطلب رقم ${orderId} وحجز المبلغ من المحفظة.`;
+    }
+   } catch (error) {
+    confirmedText = error instanceof InsufficientWalletBalanceError
+     ? `تم تسجيل الطلب رقم ${orderId}. الرصيد غير كافٍ — يمكنك إتمام الدفع من شاشة الطلب.`
+     : `تم تسجيل الطلب رقم ${orderId}. تعذّر حجز المبلغ من المحفظة الآن — يمكنك إتمام الدفع من شاشة الطلب.`;
+   }
+  }
+  function returnToWorkspace(message: string) {
+   router.replace('/');
+   onRefresh();
+   return message;
+  }
+  if (!retiredCart) return returnToWorkspace(`${confirmedText} لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.`);
   if (closeAttempt) {
    try { await client.closeCheckoutAttempt(session, reviewed.requestId); }
-   catch { return `${confirmedText} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`; }
+   catch { return returnToWorkspace(`${confirmedText} إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.`); }
   }
-  return changedCart ? `${confirmedText} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.` : confirmedText;
+  if (changedCart) return returnToWorkspace(`${confirmedText} أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.`);
+  if (reviewFlow?.owner === scope || activeAttempts.some(attempt => attempt.requestId !== reviewed.requestId))
+   return returnToWorkspace(confirmedText);
+  openOrderReceipt(orderId);
+  return confirmedText;
  }
 
  function reserve(body: ReviewedCheckout, reconcile = false) {
@@ -142,19 +167,37 @@ export function useStoreCheckout({
       }
       if (outcome.receipt) return finishCheckout(client, session, reviewed, outcome.receipt.id, false, true);
       onRefresh();
+      if (error.status === 409) {
+       return 'لم يُسجّل الطلب. احتفظنا بسلتك. راجع عروض المتجر والأصناف والكميات وطريقة الدفع قبل التأكيد مجددًا.';
+      }
+      throw error;
      }
-     throw error;
+     if (error instanceof ServiceError && [400, 401, 403, 404, 409].includes(error.status)) throw error;
+     const receipt = await recoverCheckoutReceipt(timeout => client.checkoutReceipt(session, reviewed, timeout));
+     if (receipt) return finishCheckout(client, session, reviewed, receipt.id, true, reconcile);
+     setLocalRecovery({ scope, body: reviewed });
+     showRecovery(reviewed.requestId);
+     onRefresh();
+     return 'لم تظهر نتيجة الطلب بعد. يمكنك التحقق مجددًا من المحاولة المحفوظة.';
     }
    }
    return finishCheckout(client, session, reviewed, saved.id, true, reconcile);
   }, 'تعذّر إتمام الطلب بالشروط الحالية. راجع السلة وطريقة الاستلام قبل التأكيد.');
  }
 
+ function checkReceipt(body: ReviewedCheckout) {
+  if (!scope || !canCheckout) return;
+  commit(async (client, session) => {
+   const receipt = await client.checkoutReceipt(session, body);
+   if (receipt) return finishCheckout(client, session, body, receipt.id, true, true);
+   return 'لم تظهر نتيجة الطلب بعد. ما زالت المحاولة محفوظة.';
+  }, 'تعذّر التحقق من المحاولة المحفوظة. أعد التحقق لاحقًا.');
+ }
+
  return {
   activeAttempts,
   confirmed,
-  measuredRecovery,
-  setMeasuredRecovery,
+  setLocalRecovery,
   recovery,
   setRecoveryView,
   retry,
@@ -165,6 +208,7 @@ export function useStoreCheckout({
   setBlockedReview,
   showRecovery,
   finishCheckout,
+  checkReceipt,
   reserve,
  };
 }
