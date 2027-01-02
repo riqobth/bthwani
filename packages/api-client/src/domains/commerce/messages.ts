@@ -23,10 +23,10 @@ export function validOrderMessageBody(body:string):boolean {
 export function validConversationVisual(value:unknown):value is ConversationVisual {
  if(!record(value)||Object.keys(value).length!==2||
   (value.mediaType!=='image/jpeg'&&value.mediaType!=='image/png'&&value.mediaType!=='video/mp4')||
-  typeof value.base64!=='string'||value.base64.length<16||value.base64.length>1398104||
+  typeof value.base64!=='string'||value.base64.length<16||value.base64.length>6990508||
   value.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value.base64))return false;
  const size=value.base64.length/4*3-(value.base64.endsWith('==')?2:value.base64.endsWith('=')?1:0);
- if(size<12||size>1048576)return false;
+ if(size<12||size>5242880)return false;
  try{
   const head=atob(value.base64.slice(0,24));
   return value.mediaType==='image/jpeg'?head.startsWith('\xff\xd8\xff'):
@@ -36,18 +36,18 @@ export function validConversationVisual(value:unknown):value is ConversationVisu
 export function validOrderAudio(value:unknown):value is OrderAudio {
  return record(value)&&Object.keys(value).length===2&&
   (value.mediaType==='audio/mp4'||value.mediaType==='audio/webm'||value.mediaType==='audio/ogg')&&
-  typeof value.base64==='string'&&value.base64.length>=16&&value.base64.length<=1398104&&
+  typeof value.base64==='string'&&value.base64.length>=16&&value.base64.length<=6990508&&
   value.base64.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(value.base64);
 }
 export function validOrderDocument(value:unknown):value is OrderDocument {
  if(!record(value)||Object.keys(value).length!==1||typeof value.base64!=='string')return false;
  const s=value.base64;
- if(s.length<16||s.length>1398104||s.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;
+ if(s.length<16||s.length>6990508||s.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;
  try{
   const head=atob(s.slice(0,8));
   const tail=atob(s.slice(Math.max(0,s.length-1368)));
   const size=s.length/4*3-(s.endsWith('==')?2:s.endsWith('=')?1:0);
-  return size>=12&&size<=1048576&&head.startsWith('%PDF-')&&tail.includes('%%EOF');
+  return size>=12&&size<=5242880&&head.startsWith('%PDF-')&&tail.includes('%%EOF');
  }catch{return false}
 }
 function parseMessage(value:unknown):OrderMessage {

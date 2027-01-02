@@ -13,7 +13,7 @@ import (
 
 // PDF bytes remain untrusted and are never executed or rendered by the server.
 func validOrderDocument(content []byte) bool {
-	return len(content) >= 12 && len(content) <= 1048576 && bytes.HasPrefix(content, []byte("%PDF-")) &&
+	return len(content) >= 12 && len(content) <= 5242880 && bytes.HasPrefix(content, []byte("%PDF-")) &&
 		bytes.Contains(content[max(0, len(content)-1024):], []byte("%%EOF"))
 }
 

@@ -30,7 +30,7 @@ export function VisualPicker({disabled,onReady,onBusy,compact=false}:{disabled:b
   </Pressable>:<Button variant="secondary" disabled={disabled||busy} onPress={()=>void select()}>
    {busy?'جارٍ اختيار الوسائط…':'اختيار صورة أو فيديو'}
   </Button>}
-  {error?<Body size="caption" role="alert" color="warning">تعذّر اختيار الملف. اختر صورة JPEG أو PNG أو فيديو MP4 بحجم لا يتجاوز 1 ميغابايت.</Body>:null}
+  {error?<Body size="caption" role="alert" color="warning">تعذّر اختيار الملف. اختر صورة JPEG أو PNG أو فيديو MP4 بحجم لا يتجاوز 5 ميغابايت.</Body>:null}
  </Stack>;
 }
 

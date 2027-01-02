@@ -6,7 +6,7 @@ export async function pickOrderDocument():Promise<OrderDocument|null>{
  const result=await DocumentPicker.getDocumentAsync({type:'application/pdf',copyToCacheDirectory:true,base64:false});
  if(result.canceled)return null;
  const asset=result.assets[0];
- if(!asset||(asset.size!==undefined&&(asset.size>1048576||asset.size<12)))throw new Error('document size');
+ if(!asset||(asset.size!==undefined&&(asset.size>5242880||asset.size<12)))throw new Error('document size');
  const base64=await readDocument(asset);
  const doc={base64};
  if(!validOrderDocument(doc))throw new Error('document format');
@@ -24,6 +24,6 @@ async function readDocument(asset:DocumentPicker.DocumentPickerAsset):Promise<st
  }
  const {File}=await import('expo-file-system');
  const file=new File(asset.uri);
- if(!file.exists||file.size<12||file.size>1048576)throw new Error('document size');
+ if(!file.exists||file.size<12||file.size>5242880)throw new Error('document size');
  return file.base64();
 }

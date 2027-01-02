@@ -3,7 +3,7 @@ import {File} from 'expo-file-system';
 import {cleanPickedVisual} from './picked-visual-cleanup';
 
 export type ConversationVisual={mediaType:'image/jpeg'|'image/png'|'video/mp4';base64:string};
-const maxVisualBytes=1048576;
+const maxVisualBytes=5242880;
 
 function visualType(base64:string):ConversationVisual['mediaType']|undefined {
  try {

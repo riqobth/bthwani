@@ -17,7 +17,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-const conversationVisualLimit = 1048576
+const conversationVisualLimit = 5242880
 
 // Images are decoded and re-encoded before storage. Video is decoded and
 // re-encoded by the bounded local processor. Retries use canonical output.

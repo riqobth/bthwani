@@ -78,7 +78,7 @@ BEGIN
   RAISE EXCEPTION 'Unauthorized visual access'; END IF;
  IF commerce.send_order_visual(customer,998420,NULL,gen_random_uuid(),'image/jpeg',png,sha256(png))<>'400'::jsonb
   OR commerce.send_inquiry_visual(customer,998402,NULL,false,gen_random_uuid(),'video/mp4',image,sha256(image),NULL)<>'400'::jsonb
-  OR commerce.send_order_visual(customer,998420,NULL,gen_random_uuid(),'image/jpeg',image||decode(repeat('00',1048576),'hex'),sha256(image||decode(repeat('00',1048576),'hex')))<>'400'::jsonb
+  OR commerce.send_order_visual(customer,998420,NULL,gen_random_uuid(),'image/jpeg',image||decode(repeat('00',5242880),'hex'),sha256(image||decode(repeat('00',5242880),'hex')))<>'400'::jsonb
   OR commerce.send_order_visual(customer,998420,NULL,gen_random_uuid(),'image/svg+xml',image,sha256(image))<>'400'::jsonb THEN
   RAISE EXCEPTION 'Invalid visual accepted'; END IF;
  UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=998402 AND store_id=998402;
