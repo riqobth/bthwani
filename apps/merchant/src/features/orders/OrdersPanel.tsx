@@ -122,6 +122,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        <Row alignItems="center" gap="xs" flexWrap="wrap">
         <Body emphasis="strong">طلب #{order.id}</Body>
         <Badge tone={order.status==='completed'?'success':order.status==='pending'?'warning':order.status==='cancelled'||order.status==='rejected'?'danger':'accent'}>{statusLabel[order.status]??order.status}</Badge>
+        <Badge tone="neutral">{`${order.items.length} ${order.items.length===1?'صنف':'أصناف'}`}</Badge>
        </Row>
        <Body emphasis="strong">{formatMoney(order.totalMinor,order.currency)}</Body>
       </Row>

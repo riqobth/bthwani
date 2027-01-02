@@ -75,7 +75,11 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
  return <Card gap="md">
   <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
    <ItemTitle>مظهر المتجر</ItemTitle>
-   {data?<Badge tone={data.state==='published'?'success':data.state==='submitted'?'warning':'neutral'}>{data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Badge>:null}
+   {data?<Row gap="xs" alignItems="center" flexWrap="wrap">
+    {dirty?<Badge tone="warning">تعديلات غير محفوظة</Badge>:null}
+    {data.publishedRevision!==null?<Badge tone="neutral">{`النسخة المنشورة ${data.publishedRevision}`}</Badge>:null}
+    <Badge tone={data.state==='published'?'success':data.state==='submitted'?'warning':'neutral'}>{data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Badge>
+   </Row>:null}
   </Row>
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
@@ -100,6 +104,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
      setReorderMessage(`أصبح قسم ${label} في الموضع ${pos} من ${sections.length}`);
     };
     return <Row key={section} gap="sm" alignItems="center" flexWrap="wrap">
+     <Badge tone="neutral">{`${index+1}`}</Badge>
      <Body>{label}</Body>
      <Button compact variant="secondary" disabled={locked||index===0} onPress={()=>move(-1)}>تقديم {short}</Button>
      <Button compact variant="secondary" disabled={locked||index===sections.length-1} onPress={()=>move(1)}>تأخير {short}</Button>
