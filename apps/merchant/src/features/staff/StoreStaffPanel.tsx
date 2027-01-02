@@ -75,6 +75,7 @@ function StaffEditor({
     ReturnType<Client["storeStaffInvitationPolicy"]>
   > | null>(null);
   const [error, setError] = useState("");
+  const [showInvite, setShowInvite] = useState(false);
   const theme = useDesignTheme();
   const [secret, setSecret] = useState<{
     id: string;
@@ -181,10 +182,17 @@ function StaffEditor({
   if (!active) return null;
   return (
     <Stack gap="lg" testID="merchant-staff-panel">
-      <Title>موظفو المتجر</Title>
-      <Body color="muted">
-        أرسل دعوة محددة المدة والدور. تبدأ صلاحية الموظف بعد قبولها من حسابه.
-      </Body>
+      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+        <Stack gap="xxs" flex={1}>
+          <Title>موظفو المتجر</Title>
+          <Body size="caption" color="muted">
+            أرسل دعوة محددة المدة والدور. تبدأ صلاحية الموظف بعد قبولها من حسابه.
+          </Body>
+        </Stack>
+        <Button compact variant={showInvite ? "secondary" : "primary"} expanded={showInvite} onPress={() => setShowInvite((v) => !v)}>
+          {showInvite ? "إغلاق النموذج" : "+ دعوة موظف"}
+        </Button>
+      </Row>
       {error ? (
         <Banner tone="warning" role="alert">
           {error}
@@ -210,7 +218,7 @@ function StaffEditor({
           </Button>
         </Stack>
       ) : null}
-      <Card padding="lg" gap="md">
+      {showInvite ? <Card padding="lg" gap="md">
         <SectionTitle>دعوة موظف</SectionTitle>
         {policy && policy.version > 0 ? (
           <>
@@ -283,7 +291,7 @@ function StaffEditor({
             سياسة الدعوات غير متاحة.
           </Body>
         )}
-      </Card>
+      </Card> : null}
       {secret ? (
         <Card padding="lg" gap="md">
           <SectionTitle>رمز الدعوة</SectionTitle>

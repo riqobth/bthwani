@@ -77,6 +77,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['pending','بانتظار القبول'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
  const [showTools,setShowTools]=useState(false);
+ const [expandedPastTools,setExpandedPastTools]=useState<Record<number,boolean>>({});
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
@@ -177,10 +178,21 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
         client={client} session={session} storeId={storeId} order={order} busy={busy}
         onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/>:
         <Button disabled={busy} onPress={()=>ask(order,'reject')}>مراجعة رفض الطلب</Button>):null}>
-      {['pending','accepted','ready'].includes(order.status)?
-       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>:null}
-      {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
-      <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+      {['pending','accepted','ready'].includes(order.status)?<>
+       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders} onTransition={onTransition}/>
+       {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
+       <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+      </>:<>
+       <Row justifyContent="flex-start">
+        <Button compact variant="ghost" expanded={!!expandedPastTools[order.id]} onPress={()=>setExpandedPastTools(prev=>({...prev,[order.id]:!prev[order.id]}))}>
+         {expandedPastTools[order.id]?'إخفاء أدوات الطلب':'أدوات الطلب'}
+        </Button>
+       </Row>
+       {expandedPastTools[order.id]?<>
+        {order.appliedCoupon?.fundingSource!=='platform'?<StoreOrderItemRemoval key={storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>:null}
+        <StoreOrderDeliveryReschedule key={'reschedule:'+storeId+':'+order.id+':'+client.context(session)} client={client} session={session} order={order} busy={busy} onChanged={onRefresh}/>
+       </>:null}
+      </>}
       {decision?.action==='reject' ? <CancellationReview key={storeId+':'+order.id+':'+order.revision} client={client} session={session} storeId={storeId} order={order} busy={busy}
        onBack={()=>setConfirmation(undefined)} onConfirm={()=>{setConfirmation(undefined);onTransition(order.id,{action:'reject',revision:decision.revision})}}/> : decision ? (
        <Stack gap="sm">

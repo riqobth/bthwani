@@ -57,6 +57,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [draftPreview,setDraftPreview]=useState<CreateStoreCouponInput|null>(null);
   const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
   const [scheduleCoupon,setScheduleCoupon]=useState<StoreCoupon|null>(null);
+  const [showCreate,setShowCreate]=useState(false);
   const [couponQuery,setCouponQuery]=useState('');
   const [couponFilter,setCouponFilter]=useState<'all'|'active'|'scheduled'|'stopped'|'expired'>('all');
   const scope = useMemo(() => ({client, session, storeId, active}), [client, session, storeId, active]);
@@ -363,12 +364,19 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     <Stack gap="lg" testID="merchant-coupons-panel">
       {rows&&draftPreview?<DraftCouponExperience client={client} session={session} storeId={storeId} coupon={draftPreview} onClose={()=>setDraftPreview(null)}/>:null}
       {rows&&previewCoupon?<CouponExperience client={client} storeId={storeId} coupon={previewCoupon} onClose={()=>setPreviewCoupon(null)}/>:null}
-      <Stack gap="xs">
-        <Title>العروض والكوبونات</Title>
-        <Body color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
-      </Stack>
+      <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+        <Stack gap="xxs" flex={1}>
+          <Title>العروض والكوبونات</Title>
+          <Body size="caption" color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
+        </Stack>
+        <Button compact variant={showCreate?'secondary':'primary'} expanded={showCreate} onPress={()=>setShowCreate(v=>!v)}>
+          {showCreate?'إغلاق النموذج':'+ كوبون جديد'}
+        </Button>
+      </Row>
+      {notice ? <Banner tone="success">{notice}</Banner> : null}
+      {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
 
-      <Card padding="lg" gap="md">
+      {showCreate ? <Card padding="lg" gap="md">
         <SectionTitle>إنشاء كوبون جديد</SectionTitle>
         {rows ? <>
         <Row gap="sm" flexWrap="wrap">
@@ -450,9 +458,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           إنشاء الكوبون
         </Button>
         </> : null}
-        {notice ? <Banner tone="success">{notice}</Banner> : null}
-        {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Card>
+      </Card> : null}
 
       <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">

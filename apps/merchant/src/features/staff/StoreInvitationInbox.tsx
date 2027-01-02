@@ -106,7 +106,7 @@ export function StoreInvitationInbox({
       <Stack alignSelf="flex-start">
       <Button
         compact
-        variant="tonal"
+        variant="ghost"
         expanded={open || hasPendingCommand}
         disabled={disabled}
         onPress={() => {
