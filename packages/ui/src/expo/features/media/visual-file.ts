@@ -46,7 +46,8 @@ async function pickVisual(imagesOnly:boolean):Promise<ConversationVisual|null>{
   }
   if(!base64||base64.length>4*Math.ceil(maxVisualBytes/3))throw new Error('visual size');
   const mediaType=visualType(base64);
-  if(!mediaType||(asset.mimeType&&asset.mimeType!==mediaType)||
+  const normalizedMime=asset.mimeType==='image/jpg'?'image/jpeg':asset.mimeType;
+  if(!mediaType||(normalizedMime&&normalizedMime!==mediaType)||
    (asset.type==='video'&&mediaType!=='video/mp4')||(asset.type==='image'&&mediaType==='video/mp4'))throw new Error('visual format');
   return {mediaType,base64};
  } finally {
