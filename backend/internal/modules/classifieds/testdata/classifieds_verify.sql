@@ -1,8 +1,15 @@
 BEGIN;
-INSERT INTO identity.people(id) VALUES (900000000101),(900000000102);
+INSERT INTO identity.people(id) VALUES (900000000101),(900000000102),(900000000103);
 INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
  ('11111111-1111-4111-8111-111111111101',900000000101),
- ('22222222-2222-4222-8222-222222222202',900000000102);
+ ('22222222-2222-4222-8222-222222222202',900000000102),
+ ('33333333-3333-4333-8333-333333333303',900000000103);
+INSERT INTO operators.operators(id,person_id,state) VALUES (900000000103,900000000103,'active');
+-- Categories are Operator-owned and are absent in a freshly migrated database.
+SELECT catalog.manage_product_category(
+ '33333333-3333-4333-8333-333333333303','create',0,
+ '00000000-0000-4000-8000-000000000103',NULL,
+ '{"nameAr":"تصنيف الإعلانات التجريبي","nameEn":"Synthetic listings","aliases":[],"active":true,"parentId":null,"sortOrder":10,"icon":"grid"}'::jsonb);
 INSERT INTO geography.cities(id,country_code,name,active,revision,created_by) OVERRIDING SYSTEM VALUE
 VALUES (900000000109,'YE','Synthetic classified city',true,1,900000000101);
 SET ROLE scope_runtime;
