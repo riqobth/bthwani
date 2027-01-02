@@ -83,9 +83,6 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
  return (
   <Stack gap="md">
    <SectionTitle>طلبات المتجر</SectionTitle>
-   <Row gap="sm" flexWrap="wrap">
-    {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
-   </Row>
    <Row gap="xs" flexWrap="wrap">
     {filters.map(([id,label])=><Button compact key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setConfirmation(undefined);setLookupText('');onFilter(id)}}}>{label}</Button>)}
    </Row>
@@ -122,7 +119,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
       <Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
        <Row alignItems="center" gap="xs" flexWrap="wrap">
         <Body emphasis="strong">طلب #{order.id}</Body>
-        <Badge tone={order.status==='completed'?'success':order.status==='pending'?'warning':order.status==='cancelled'||order.status==='rejected'?'danger':'accent'}>{statusLabel[order.status]}</Badge>
+        <Badge tone={order.status==='completed'?'success':order.status==='pending'?'warning':order.status==='cancelled'||order.status==='rejected'?'danger':'accent'}>{statusLabel[order.status]??order.status}</Badge>
        </Row>
        <Body emphasis="strong">{formatMoney(order.totalMinor,order.currency)}</Body>
       </Row>
@@ -141,7 +138,7 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
        <Body size="caption" emphasis="strong">نقد {formatMoney(order.paymentSplit.cashMinor,order.currency)}</Body>
        <Body size="caption" color="muted">·</Body>
        <Body size="caption" color="muted">{{unpaid:'بانتظار حجز المحفظة',wallet_held:'المحفظة محجوزة والنقد عند التسليم',
-        cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]}</Body>
+        cash_collected:'تم تسجيل تحصيل النقد',settled:'تمت التسوية',released:'أُعيدت حصة المحفظة'}[order.paymentSplit.state]??order.paymentSplit.state}</Body>
       </Row>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
@@ -150,10 +147,10 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
       <AssignedVehicleLabel vehicle={order.assignedVehicle}/>
       {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
-       <Body>{deliveryLabel[order.deliveryStatus]}</Body>
+       <Body>{deliveryLabel[order.deliveryStatus]??order.deliveryStatus}</Body>
       ) : null}
       {report?<Stack gap="xs" padding="sm" borderWidth={1} borderColor="border" radius="medium">
-       <Body>بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]}</Body>
+       <Body>بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]??report.reason}</Body>
        {report.acknowledgedAt?<Body role="status">تم تأكيد استلام البلاغ.</Body>:<>
         <Body>التأكيد للاستلام فقط؛ لا يوافق على إرجاع أو استرداد.</Body>
         <Button disabled={busy} onPress={()=>onAcknowledgeReview(order.id)}>تأكيد استلام البلاغ</Button>

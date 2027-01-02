@@ -190,7 +190,7 @@ function ReceiptPolicies({order}:{order:Order}){
  return <Stack gap="xs">
   <Body emphasis="strong">شروط المتجر عند تأكيد الطلب</Body>
   {order.storePolicies.map(page=><Stack key={page.kind} gap="xs">
-   <Button variant="secondary" expanded={open===page.kind} onPress={()=>setOpen(open===page.kind?undefined:page.kind)}>{storePageLabels[page.kind]}</Button>
+   <Button variant="secondary" expanded={open===page.kind} onPress={()=>setOpen(open===page.kind?undefined:page.kind)}>{storePageLabels[page.kind]??page.kind}</Button>
    {open===page.kind?<StorePageContent page={page}/>:null}
   </Stack>)}
  </Stack>;
