@@ -341,6 +341,14 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   onWayInvalid?'اكتب طلبًا صالحًا لا يتجاوز 300 حرف أو أزل الطلب الإضافي.':
   giftInvalid?'راجع رسالة الهدية.':
   notes.blocked.length?'راجع ملاحظات التحضير.':undefined;
+ const choosePickupFixRef=useRef(()=>{});
+ choosePickupFixRef.current=()=>setHandoverMethod('pickup');
+ const choosePickupFix=useMemo(()=>({label:'اختيار الاستلام',onPress:()=>choosePickupFixRef.current()}),[]);
+ const recheckPaymentFixRef=useRef(()=>{});
+ recheckPaymentFixRef.current=recheckAvailability;
+ const recheckPaymentFix=useMemo(()=>({label:'إعادة التحقق',onPress:()=>recheckPaymentFixRef.current()}),[]);
+ const checkoutFix=belowDeliveryMinimum&&store.pickupEnabled&&!busy?choosePickupFix:
+  (!!currentAvailability&&'failed' in currentAvailability&&!busy)?recheckPaymentFix:undefined;
  const submitRef=useRef(()=>{});
  submitRef.current=()=>{if(!checkoutDisabled)onCheckout(checkoutChoice)};
  const submit=useMemo(()=>()=>submitRef.current(),[]);
@@ -349,9 +357,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const compactInvoice=!!setInvoiceFooter&&signedIn&&review.valid&&!!review.currency&&payableTotal!==null;
  useEffect(()=>{
   if(!setInvoiceFooter)return;
-  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,amountLabel,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint}:null);
+  setInvoiceFooter(signedIn&&review.lines.length&&!contactBlocked?{total:footerTotal,amountLabel,disabled:checkoutDisabled,submit,label:confirmLabel,hint:checkoutHint,fix:checkoutFix}:null);
   return ()=>setInvoiceFooter(null);
- },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,amountLabel,checkoutDisabled,contactBlocked,submit,confirmLabel,checkoutHint]);
+ },[setInvoiceFooter,signedIn,review.lines.length,footerTotal,amountLabel,checkoutDisabled,contactBlocked,submit,confirmLabel,checkoutHint,checkoutFix]);
  if(!review.lines.length)return null;
  if(contactBlocked)return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
   {businessContact.contact===null?<><Body role="alert" color="warning">تعذّر التحقق من إمكانية الطلب من المتجر.</Body>
@@ -704,7 +712,13 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </>}
    </Stack>
    {signedIn&&review.valid?<StorePolicyReview review={policies}/>:null}
-   {signedIn?(!setInvoiceFooter?<CheckoutConfirmButton disabled={checkoutDisabled} onPress={submit} label={confirmLabel}/>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {signedIn?(!setInvoiceFooter?<Stack gap="xs">
+    {checkoutDisabled&&checkoutHint?<Row alignItems="center" justifyContent="space-between" gap="xs" flexWrap="wrap">
+     <Stack flex={1}><Body role="status" color="muted">{checkoutHint}</Body></Stack>
+     {checkoutFix?<Button compact variant="secondary" onPress={checkoutFix.onPress}>{checkoutFix.label}</Button>:null}
+    </Row>:null}
+    <CheckoutConfirmButton disabled={checkoutDisabled} onPress={submit} label={confirmLabel}/>
+   </Stack>:null):<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {fixedItems?null:confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
