@@ -20,7 +20,10 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
   if (localSimulation) return <Stack gap="xs">
     <Body color="muted">الموقع تجريبي ويمكن تعديل الإحداثيات يدويًا.</Body>
     <Button variant="secondary" disabled={props.disabled}
-      onPress={() => props.onSelect(String(syntheticLocation.latitude), String(syntheticLocation.longitude))}>
+      onPress={() => {
+        props.onSelect(String(syntheticLocation.latitude), String(syntheticLocation.longitude));
+        props.onComplete?.();
+      }}>
       استخدام نقطة تجريبية
     </Button>
     <LocationPinFields {...props} />
@@ -33,9 +36,11 @@ function DeviceLocationPinPicker(props: LocationPinPickerProps) {
   const previousLocation = useRef(locationKey);
   const locationLabel = label.replace(/^تحديد /, '');
   const [manual, setManual] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [point, setPoint] = useState<Point>();
-  const [center, setCenter] = useState<Point>({ latitude: 15.3694, longitude: 44.191 });
+  const [open, setOpen] = useState(props.openMapInitially ?? false);
+  const [point, setPoint] = useState<Point | undefined>(() =>
+    props.openMapInitially ? pointFromFields(latitude, longitude) : undefined);
+  const [center, setCenter] = useState<Point>(() =>
+    (props.openMapInitially && pointFromFields(latitude, longitude)) || { latitude: 15.3694, longitude: 44.191 });
   useEffect(() => {
     if (previousLocation.current !== locationKey) {
       previousLocation.current = locationKey;
@@ -51,6 +56,7 @@ function DeviceLocationPinPicker(props: LocationPinPickerProps) {
           setPoint(current);
           setCenter(current);
           onSelect(current.latitude.toFixed(7), current.longitude.toFixed(7));
+          props.onComplete?.();
         }} />
       <Button variant="secondary" disabled={disabled} onPress={() => {
       const current = pointFromFields(latitude, longitude);
@@ -67,7 +73,7 @@ function DeviceLocationPinPicker(props: LocationPinPickerProps) {
     </Stack>;
   }
   const mapProps = {
-    style: { height: 260, width: '100%' as const },
+    style: { height: props.compactMap ? 180 : 260, width: '100%' as const },
     cameraPosition: { coordinates: center, zoom: 13 },
     markers: point ? [{ coordinates: point, title: 'النقطة المختارة' }] : [],
     onMapClick: ({ coordinates }: { coordinates: { latitude?: number; longitude?: number } }) => {
@@ -84,8 +90,9 @@ function DeviceLocationPinPicker(props: LocationPinPickerProps) {
         if (!point) return;
         onSelect(point.latitude.toFixed(7), point.longitude.toFixed(7));
         setOpen(false);
+        props.onComplete?.();
       }}>تأكيد النقطة</Button>
-      <Button variant="secondary" onPress={() => setOpen(false)}>إلغاء</Button>
+      <Button variant="secondary" onPress={() => { setOpen(false); props.onCancel?.(); }}>إلغاء</Button>
     </Row>
   </Stack>;
 }

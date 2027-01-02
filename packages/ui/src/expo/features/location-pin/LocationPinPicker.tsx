@@ -20,7 +20,10 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
     <DevicePositionButton disabled={props.disabled}
       label={`استخدام ${locationLabel} الحالي`}
       deniedMessage={`لم يُسمح باستخدام الموقع. أدخل ${locationLabel} يدويًا للمتابعة.`}
-      onLocation={point => props.onSelect(String(point.latitude), String(point.longitude))} />
+      onLocation={point => {
+        props.onSelect(String(point.latitude), String(point.longitude));
+        props.onComplete?.();
+      }} />
     {manual ? <LocationPinFields {...props} /> : <Button compact variant="ghost" disabled={props.disabled} onPress={() => setManual(true)}>
       {props.latitude || props.longitude ? `تعديل ${locationLabel} يدويًا` : `إدخال ${locationLabel} يدويًا`}
     </Button>}
@@ -29,7 +32,10 @@ export function LocationPinPicker(props: LocationPinPickerProps) {
     <DevicePositionButton disabled={props.disabled}
       label={`استخدام ${locationLabel} الحالي`}
       deniedMessage={`لم يُسمح باستخدام الموقع. أدخل ${locationLabel} يدويًا للمتابعة.`}
-      onLocation={point => props.onSelect(String(point.latitude), String(point.longitude))} />
+      onLocation={point => {
+        props.onSelect(String(point.latitude), String(point.longitude));
+        props.onComplete?.();
+      }} />
     {manual ? <LocationPinFields {...props} /> : <Button variant="secondary" disabled={props.disabled} onPress={() => setManual(true)}>
       {props.latitude || props.longitude ? `تعديل ${locationLabel} يدويًا` : `إدخال ${locationLabel} يدويًا`}
     </Button>}

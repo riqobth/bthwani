@@ -151,12 +151,9 @@ async function checkRole(browser, role, navigateAndWait) {
         assert.ok(box && box.y + box.height <= 844, 'Submit must fit in the mobile viewport');
         await page.screenshot({ path: screenshotPath('bthwani-parcel-request-mobile-top.png') });
         for (const [label, address] of [['الاستلام', 'مدخل الحي التجريبي'], ['التسليم', 'مكتب الاستلام التجريبي']]) {
-          await form.getByRole('button', { name: 'تحديد موقع ' + label }).click();
           await form.getByRole('textbox', { name: 'عنوان ' + label }).fill(address);
-          await form.getByRole('button', { name: 'تحديد نقطة الموقع' }).click();
+          await form.getByRole('button', { name: 'تحديد موقع ' + label }).click();
           await form.getByRole('button', { name: 'استخدام موقع تجريبي' }).click();
-          await form.getByRole('button', { name: 'تأكيد النقطة' }).click();
-          await form.getByRole('button', { name: 'تم تحديد ' + label }).click();
         }
         await page.getByRole('textbox', { name: 'اسم المستلم' }).fill('مستلم تجريبي');
         await page.getByRole('textbox', { name: 'وصف الغرض' }).fill('مستندات اختبار محلية');

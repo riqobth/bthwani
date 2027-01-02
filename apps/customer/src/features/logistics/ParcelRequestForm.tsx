@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Pressable, Text, useWindowDimensions } from 'react-native';
-import { radii, spacing } from '@bthwani/design-system';
-import { useDesignTheme, useDesignTypography } from '@bthwani/ui/theme';
+import { Pressable, useWindowDimensions } from 'react-native';
+import { radii } from '@bthwani/design-system';
+import { useDesignTheme } from '@bthwani/ui/theme';
 import type { ActiveServiceArea, CustomerAddress } from '@bthwani/api-client';
-import { Banner, Body, Button, Card, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
+import { Banner, Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui/components';
 import { LocationPinPicker } from '@bthwani/ui/location-pin-picker';
 import { localSimulation } from '@bthwani/ui/local-simulation';
 import { ParcelItemSuggestions } from './ParcelItemSuggestions';
@@ -25,7 +25,7 @@ type Props = {
   onReload: () => void;
   onSelectAddress: (side: 'pickup' | 'dropoff', item: CustomerAddress) => void;
   onChangeArea: (side: 'pickup' | 'dropoff', areaId: number) => void;
-  onChangeLocation: (side: 'pickup' | 'dropoff', areaId: number | undefined, address: string) => void;
+  onChangeAddress: (side: 'pickup' | 'dropoff', address: string) => void;
   onSetAccessNote: (side: 'pickup' | 'dropoff', note: string) => void;
   onSetPin: (side: 'pickup' | 'dropoff', lat: string, lng: string) => void;
   recipientName: string;
@@ -45,61 +45,60 @@ type Props = {
   onRestore: () => void;
 };
 
-function ParcelLocationSummary({ label, address, expanded, disabled, onPress }: {
+type Side = 'pickup' | 'dropoff';
+type Page = { kind: 'main' | 'details' | 'notes' | 'type' };
+type LocationEditor = { side: Side; kind: 'pin' | 'saved' | 'area' };
+
+function ParcelAddressField({ label, address, selected, expanded, disabled, onChange, onPin }: {
   label: string;
   address: string;
+  selected: boolean;
   expanded: boolean;
   disabled: boolean;
-  onPress: () => void;
+  onChange: (address: string) => void;
+  onPin: () => void;
 }) {
   const theme = useDesignTheme();
-  const typography = useDesignTypography();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`تحديد موقع ${label}`}
-    accessibilityHint={address || `اختر موقع ${label}`}
-    accessibilityState={{ expanded, disabled }} aria-expanded={expanded}
-    disabled={disabled} onPress={onPress}
-    style={({ pressed }) => ({
-      padding: spacing.sm, minHeight: 48, borderRadius: radii.control, borderWidth: 1,
-      borderColor: expanded ? theme.accent : theme.controlBorder,
-      backgroundColor: pressed || expanded ? theme.tint : theme.surface,
-    })}>
-    <Row gap="sm" alignItems="center">
-      <Feather name="map-pin" size={20} color={theme.accent} accessible={false} />
-      <Stack flex={1} gap="xs">
-        <Body emphasis="strong">{label}</Body>
-        <Text numberOfLines={1} style={[typography('caption'), { color: theme.muted }]}>
-          {address || `اختر موقع ${label}`}
-        </Text>
-      </Stack>
-      <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={theme.text} accessible={false} />
-    </Row>
-  </Pressable>;
+  return <Row gap="sm" alignItems="flex-end">
+    <Stack flex={1}>
+      <Field label={`عنوان ${label}`} value={address} onChangeText={onChange}
+        placeholder={`أدخل عنوان ${label}`} maxLength={240} disabled={disabled} />
+    </Stack>
+    <Pressable accessibilityRole="button" accessibilityLabel={`تحديد موقع ${label}`}
+      accessibilityHint={selected ? 'تم تحديد النقطة' : 'اختر نقطة الموقع'}
+      accessibilityState={{ expanded, disabled }} aria-expanded={expanded}
+      disabled={disabled} onPress={onPin}
+      style={({ pressed }) => ({
+        width: 48, height: 48, borderRadius: radii.control, borderWidth: 1,
+        borderColor: selected ? theme.accent : theme.controlBorder,
+        backgroundColor: selected || pressed ? theme.tint : theme.surface,
+        alignItems: 'center', justifyContent: 'center',
+      })}>
+      <Feather name="map-pin" size={22} color={selected ? theme.accent : theme.text} accessible={false} />
+    </Pressable>
+  </Row>;
 }
-
-type Side = 'pickup' | 'dropoff';
-type Page = { kind: 'main' | 'details' | 'notes' | 'type' } |
-  { kind: 'address' | 'pin' | 'saved' | 'area'; side: Side };
 
 export function ParcelRequestForm({
   areaRead, areas, savedAddresses, pickup, dropoff, pickupPin, dropoffPin,
   canSubmitLocations, onSwapLocations, onReload, onSelectAddress, onChangeArea,
-  onChangeLocation, onSetAccessNote, onSetPin, recipientName, setRecipientName,
+  onChangeAddress, onSetAccessNote, onSetPin, recipientName, setRecipientName,
   description, setDescription, busy, loading, restoring, storageBlocked,
   hasPending, checkpointId, recoveryMessage, notice, error, onSubmit, onRestore,
 }: Props) {
   const { width, height, fontScale } = useWindowDimensions();
   const [page, setPage] = useState<Page>({ kind: 'main' });
   const [listIndex, setListIndex] = useState(0);
+  const [editor, setEditor] = useState<LocationEditor | null>(null);
   const [dismissed, setDismissed] = useState('');
   const locked = busy || hasPending;
   const compact = height / fontScale < 700 || width / fontScale < 340;
+  const focusLocation = !!editor && height / fontScale < 800;
   const main = () => setPage({ kind: 'main' });
-  const go = (kind: 'address' | 'pin' | 'saved' | 'area', side: Side) => {
+  const editLocation = (side: Side, kind: LocationEditor['kind']) => {
     setListIndex(0);
-    setPage({ kind, side });
+    setEditor(current => current?.side === side && current.kind === kind ? null : { side, kind });
   };
-  const location = 'side' in page ? (page.side === 'pickup' ? pickup : dropoff) : null;
-  const pin = 'side' in page ? (page.side === 'pickup' ? pickupPin : dropoffPin) : null;
   const sideLabel = (side: Side) => side === 'pickup' ? 'الاستلام' : 'التسليم';
   const eligible = savedAddresses.addresses.filter(item =>
     item.serviceAreaActive && areas.some(area => area.serviceAreaId === item.serviceAreaId));
@@ -139,44 +138,45 @@ export function ParcelRequestForm({
     <Stack flex={1}/><Button onPress={main}>تم</Button>
   </Stack>;
 
-  if ('side' in page && location) {
-    const side = page.side;
+  function locationField(side: Side) {
+    const location = side === 'pickup' ? pickup : dropoff;
+    const pin = side === 'pickup' ? pickupPin : dropoffPin;
     const label = sideLabel(side);
-    const addressPage = () => go('address', side);
     const area = areas.find(item => item.serviceAreaId === location.areaId);
+    const currentEditor = editor?.side === side ? editor.kind : null;
+    const list = currentEditor === 'saved' ? eligible : areas;
     const pageSize = compact ? 1 : 3;
-    const list = page.kind === 'saved' ? eligible : areas;
     const pages = Math.max(1, Math.ceil(list.length / pageSize));
-    return <Stack flex={1} gap="sm" testID="customer-parcel-request-form">
-      {back(page.kind === 'address' ? main : addressPage)}
-      <SectionTitle>{page.kind === 'pin' ? `نقطة ${label}` : page.kind === 'saved' ? 'العناوين المحفوظة' : page.kind === 'area' ? 'منطقة الخدمة' : `موقع ${label}`}</SectionTitle>
-      {page.kind === 'address' ? <>
-        {eligible.length ? <Button variant="secondary" disabled={locked} onPress={() => go('saved', side)}>اختيار عنوان محفوظ</Button> : null}
-        {areas.length > 1 ? <Button variant="secondary" disabled={locked} onPress={() => go('area', side)}>{area ? `${area.cityName} — ${area.serviceAreaName}` : 'اختيار منطقة الخدمة'}</Button> : null}
-        <Field label={side === 'pickup' ? 'عنوان الاستلام' : 'عنوان التسليم'} value={location.address}
-          onChangeText={address => onChangeLocation(side, location.areaId, address)} maxLength={240} disabled={locked} />
-        {savedAddresses.failed ? <Button variant="ghost" onPress={savedAddresses.retry}>إعادة تحميل العناوين</Button> : null}
-        <Button variant="secondary" disabled={locked} onPress={() => go('pin', side)}>
-          {pin ? 'تعديل نقطة الموقع' : 'تحديد نقطة الموقع'}
-        </Button>
-        <Stack flex={1}/>
-        <Button variant="primary" disabled={locked || !pin || !location.address.trim() || !area} onPress={main}>تم تحديد {label}</Button>
-      </> : page.kind === 'pin' ? <>
+    return <Stack gap="xs" testID={`parcel-${side}-section`}>
+      <ParcelAddressField label={label} address={location.address} selected={!!pin} expanded={currentEditor === 'pin'}
+        disabled={locked} onChange={address => {
+          setEditor(null);
+          onChangeAddress(side, address);
+        }} onPin={() => editLocation(side, 'pin')} />
+      {currentEditor === 'pin' ? <Stack gap="xs" padding="sm" radius="control" borderWidth={1} borderColor="border">
         <LocationPinPicker locationKey={JSON.stringify([location.areaId, location.address])}
           label={`تحديد موقع ${label}`} latitudeLabel="خط العرض" longitudeLabel="خط الطول"
           disabled={locked} latitude={location.latitude} longitude={location.longitude}
-          onSelect={(lat, lng) => onSetPin(side, lat, lng)} />
-        <Stack flex={1}/><Button variant="primary" disabled={locked || !pin} onPress={addressPage}>تأكيد النقطة</Button>
-      </> : <>
-        {page.kind === 'saved' ? eligible.slice(listIndex * pageSize, (listIndex + 1) * pageSize).map(item =>
+          openMapInitially compactMap={compact} onSelect={(lat, lng) => onSetPin(side, lat, lng)}
+          onComplete={() => setEditor(null)} onCancel={() => setEditor(null)} />
+        {pin ? <Button compact variant="primary" onPress={() => setEditor(null)}>تم تحديد النقطة</Button> : null}
+        {eligible.length ? <Button compact variant="ghost" onPress={() => editLocation(side, 'saved')}>اختيار عنوان محفوظ</Button> : null}
+        {savedAddresses.failed ? <Button compact variant="ghost" onPress={savedAddresses.retry}>إعادة تحميل العناوين</Button> : null}
+        <Button compact variant="ghost" onPress={() => setEditor(null)}>إغلاق تحديد الموقع</Button>
+      </Stack> : null}
+      {areas.length > 1 && currentEditor !== 'saved' ? <Button compact variant="ghost" disabled={locked}
+        onPress={() => editLocation(side, 'area')}>{area ? `${area.cityName} — ${area.serviceAreaName}` : 'اختيار منطقة الخدمة'}</Button> : null}
+      {currentEditor === 'saved' || currentEditor === 'area' ? <Stack gap="xs">
+        {currentEditor === 'saved' ? eligible.slice(listIndex * pageSize, (listIndex + 1) * pageSize).map(item =>
           <Button key={item.id} variant="secondary" disabled={locked} onPress={() => {
             onSelectAddress(side, item);
             const [lat, lng] = savedAddressPin(item);
-            if (lat && lng) main(); else addressPage();
-          }}>{`${item.label} · ${item.address} · ${item.recipientName}`}</Button>
+            setEditor(lat && lng ? null : { side, kind: 'pin' });
+          }}>{`${item.label} · ${item.address}`}</Button>
         ) : areas.slice(listIndex * pageSize, (listIndex + 1) * pageSize).map(item =>
           <Button key={item.serviceAreaId} variant="secondary" disabled={locked} onPress={() => {
-            onChangeArea(side, item.serviceAreaId); addressPage();
+            onChangeArea(side, item.serviceAreaId);
+            setEditor({ side, kind: 'pin' });
           }}>{`${item.cityName} — ${item.serviceAreaName}`}</Button>
         )}
         {pages > 1 ? <Row gap="sm" alignItems="center" justifyContent="space-between">
@@ -184,37 +184,32 @@ export function ParcelRequestForm({
           <Body>{listIndex + 1} / {pages}</Body>
           <Button compact disabled={listIndex + 1 >= pages} onPress={() => setListIndex(i => i + 1)}>التالي</Button>
         </Row> : null}
-      </>}
+        <Button compact variant="ghost" onPress={() => setEditor(null)}>إغلاق</Button>
+      </Stack> : null}
     </Stack>;
   }
 
   return <Stack flex={1} gap="sm" testID="customer-parcel-request-form">
     {areaRead.status !== 'ready' ? <TransportAreaStatus read={areaRead} disabled={busy} onRetry={onReload}/> : null}
-    {localSimulation ? compact
+    {localSimulation && !focusLocation ? compact
       ? <Button variant="secondary" disabled={locked} onPress={() => setPage({ kind: 'type' })}>نوع الغرض</Button>
       : <ParcelItemSuggestions description={description} onChange={setDescription} disabled={locked} />
       : null}
     <Stack gap="xs" testID="parcel-route-section">
       <Body emphasis="strong">المواقع</Body>
-      <Stack testID="parcel-pickup-section">
-        <ParcelLocationSummary label="الاستلام" address={pickup.address} expanded={false} disabled={locked}
-          onPress={() => go('address', 'pickup')} />
-      </Stack>
-      <Stack testID="parcel-dropoff-section">
-        <ParcelLocationSummary label="التسليم" address={dropoff.address} expanded={false} disabled={locked}
-          onPress={() => go('address', 'dropoff')} />
-      </Stack>
+      {locationField('pickup')}
+      {locationField('dropoff')}
       {pickupPin && dropoffPin && pickup.address.trim() && dropoff.address.trim() ?
         <Button compact variant="ghost" disabled={locked} onPress={onSwapLocations}>تبديل المكانين</Button> : null}
     </Stack>
-    {!compact ? <Stack testID="parcel-details-section" gap="sm">{details}</Stack> : null}
-    <Button compact variant="ghost" disabled={locked} onPress={() => setPage({ kind: 'notes' })}>إضافة تفاصيل وصول اختيارية</Button>
-    {pickup.accessNote || dropoff.accessNote ? <Body size="caption" color="muted">
+    {!compact && !focusLocation ? <Stack testID="parcel-details-section" gap="sm">{details}</Stack> : null}
+    {!focusLocation ? <Button compact variant="ghost" disabled={locked} onPress={() => setPage({ kind: 'notes' })}>إضافة تفاصيل وصول اختيارية</Button> : null}
+    {!focusLocation && (pickup.accessNote || dropoff.accessNote) ? <Body size="caption" color="muted">
       تفاصيل الوصول مضافة
     </Body> : null}
-    <Stack flex={1}/>
-    {compact && !hasPending ? <Button variant="primary" disabled={locked || !canSubmitLocations || !pickupPin || !dropoffPin}
-      onPress={() => setPage({ kind: 'details' })}>متابعة</Button> : submit}
+    {!focusLocation ? <Stack flex={1}/> : null}
+    {!focusLocation ? compact && !hasPending ? <Button variant="primary" disabled={locked || !canSubmitLocations || !pickupPin || !dropoffPin}
+      onPress={() => setPage({ kind: 'details' })}>متابعة</Button> : submit : null}
     {checkpointId || storageBlocked ? <Button variant="ghost" disabled={busy || restoring} onPress={onRestore}>تحقق من حالة الطلب</Button> : null}
     {loading ? <Body size="caption" color="muted">جارٍ تحديث مناطق الخدمة…</Body> : null}
   </Stack>;

@@ -55,7 +55,7 @@ export function ParcelsContent({ client, session, scope, historyOnly=false }: { 
   const [areaRead, setAreaRead] = useState<TransportAreaRead<ActiveServiceArea>>({ status: 'loading', areas: [] });
   const areas = areaRead.areas;
   const savedAddresses = useServiceAddresses(client, session);
-  const { pickup, dropoff, changeLocation, changeArea, setAccessNote, setPin, selectAddress,
+  const { pickup, dropoff, changeAddressText, changeArea, setAccessNote, setPin, selectAddress,
     reconcileAreas, resetDetails, swap } = useTransportLocations();
   const { areaId: pickupAreaId, address: pickupAddress, accessNote: pickupAccessNote,
     latitude: pickupLat, longitude: pickupLng } = pickup;
@@ -382,7 +382,7 @@ export function ParcelsContent({ client, session, scope, historyOnly=false }: { 
           if (side === 'dropoff') setRecipientName(item.recipientName);
         }}
         onChangeArea={changeArea}
-        onChangeLocation={changeLocation}
+        onChangeAddress={changeAddressText}
         onSetAccessNote={setAccessNote}
         onSetPin={setPin}
         recipientName={recipientName}
