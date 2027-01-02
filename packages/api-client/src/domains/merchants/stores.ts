@@ -226,7 +226,9 @@ export function storesOperations(context: ClientContext) {
         const value = r.data;
         if (
           !value ||
-          Object.keys(value).length !== 2 ||
+          Object.keys(value).length !== 4 ||
+          !["delivery", "passenger", "unassigned"].includes(value.service) ||
+          !["none", "delivery", "passenger"].includes(value.requestedService) ||
           typeof value.revision !== "string" ||
           !/^[1-9][0-9]{0,18}$/.test(value.revision) ||
           !Number.isSafeInteger(value.remainingSeconds) ||
@@ -234,6 +236,20 @@ export function storesOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return value;
+      }),
+    requestCaptainService: (s: Session, service: "delivery" | "passenger") =>
+      bounded(async (signal) => {
+        if (service !== "delivery" && service !== "passenger")
+          throw new ServiceError(400);
+        const r = await api.PUT("/captain/service-request", {
+          signal,
+          headers: writeHeaders(s),
+          body: { service },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (r.data?.service !== service || Object.keys(r.data).length !== 1)
+          throw new ServiceError(503);
+        return r.data;
       }),
     setAvailability: (
       s: Session,
