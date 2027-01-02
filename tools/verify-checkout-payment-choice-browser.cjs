@@ -54,7 +54,7 @@ async function login(browser,role,host){
     await page.getByText('اختر طريقة الدفع المناسبة لك.').waitFor();
     if(mode==='wallet'){
      await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
-     await page.getByText(/يتوفر النقد والدفع المختلط حاليًا/).waitFor();
+     await page.getByText(/عند الاستلام الشخصي، المحفظة هي الطريقة المتاحة حاليًا/).waitFor();
      assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
      const boxes=await options.getByRole('radio').evaluateAll(elements=>elements.map(el=>{
       const r=el.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top};
@@ -73,7 +73,8 @@ async function login(browser,role,host){
       await page.screenshot({path:process.env.BTHWANI_CHECKOUT_PAYMENT_SCREENSHOT});
      }
     }
-    await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني'}).click();
+    if(mode==='wallet')await page.getByRole('button',{name:'اختيار التوصيل بكابتن بثواني',exact:true}).click();
+    else await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني'}).click();
     await page.getByRole('button',{name:'تعديل العنوان',exact:true}).click();
     await page.getByPlaceholder('اسم المستلم').fill('عميل تجريبي');
     await page.getByPlaceholder('عنوان التوصيل').fill('شارع تجريبي، مبنى ١');

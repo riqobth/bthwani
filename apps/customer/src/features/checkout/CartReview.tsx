@@ -597,7 +597,15 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
     })}
     </Stack>
     {!selectedMode?<Body size="caption" color="muted">اختر طريقة الدفع المناسبة لك.</Body>:null}
-    {!platformDelivery?<Body size="caption" color="muted">يتوفر النقد والدفع المختلط حاليًا مع كابتن بثواني عند التوصيل.</Body>:null}
+    {!platformDelivery?<Stack gap="xs">
+     <Body size="caption" color="muted">{effectiveMethod==='pickup'
+      ?'عند الاستلام الشخصي، المحفظة هي الطريقة المتاحة حاليًا. يتوفر النقد والمختلط عند التوصيل بكابتن بثواني وفق الاتفاقية.'
+      :'يتوفر النقد والدفع المختلط حاليًا مع كابتن بثواني عند التوصيل.'}</Body>
+     {platformDeliveryOk&&fulfillment.delivery&&!requiresPickup?<Stack alignItems="flex-start">
+      <Button compact variant="secondary" disabled={busy||locked}
+       onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>اختيار التوصيل بكابتن بثواني</Button>
+     </Stack>:null}
+    </Stack>:null}
    </>:null}
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
     'failed' in currentAvailability?<Stack gap="xs">
