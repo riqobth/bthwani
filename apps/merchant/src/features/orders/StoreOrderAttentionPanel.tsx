@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useState} from 'react';
 import {AppState,Pressable,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {radii,spacing} from '@bthwani/design-system';
+import {elevation,radii,spacing} from '@bthwani/design-system';
 import {ServiceError,type ProductClient as Client,type Session,type StoreOrderAttention,type StoreOrderAttentionReason} from '@bthwani/api-client';
-import {Badge,Body,Button,Card,Row,Stack} from '@bthwani/ui/components';
+import {Badge,Body,Button,Row,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
 
 const labels:Record<StoreOrderAttentionReason,string>={
@@ -51,7 +51,7 @@ export function StoreOrderAttentionPanel({client,session,storeId,revision,active
   return ()=>{current=false;clearTimeout(timer);subscription.remove()};
  },[request]);
  const value=read?.request===request?read.value:undefined;
- return <Card gap="sm" padding="md" testID="merchant-order-attention">
+ return <View testID="merchant-order-attention" style={{backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:radii.card,padding:spacing.md,gap:spacing.xs,...elevation.raised}}>
   <Row alignItems="center" justifyContent="space-between" gap="xs">
    <Body emphasis="strong">طلبات تحتاج إجراءً</Body>
    <Button compact variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>تحديث</Button>
@@ -65,8 +65,8 @@ export function StoreOrderAttentionPanel({client,session,storeId,revision,active
       accessibilityLabel={`طلب #${item.orderId} · ${labels[item.reason]??item.reason}`}
       disabled={busy} onPress={()=>onLookup(item.orderId)}
       style={({pressed})=>({
-       flexDirection:'row',alignItems:'center',gap:spacing.sm,minHeight:48,
-       backgroundColor:pressed?theme.tint:theme.control,
+       flexDirection:'row',alignItems:'center',gap:spacing.sm,minHeight:42,
+       backgroundColor:pressed?theme.tint:theme.canvas,
        borderWidth:1,borderColor:theme.border,borderRadius:radii.control,
        paddingHorizontal:spacing.md,paddingVertical:spacing.xs,
        opacity:busy?0.5:1,
@@ -77,5 +77,5 @@ export function StoreOrderAttentionPanel({client,session,storeId,revision,active
      </Pressable>)}
     {value.more?<Body size="caption" color="muted">توجد طلبات أخرى تحتاج إلى إجراء.</Body>:null}
    </Stack>}
- </Card>;
+ </View>;
 }
