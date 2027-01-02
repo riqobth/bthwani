@@ -58,10 +58,11 @@ export function StorePreviewSection({section,client,storeId,onAddBundle,onSample
   {result.rows.map(bundle=>{
    const currency=bundle.components[0]?.offer.currency;
    if(!currency)return null;
-   const total=Number(bundle.components.reduce((sum,c)=>sum+BigInt(c.quantity)*BigInt(c.offer.priceMinor),0n));
+   const sameCurrency=bundle.components.every(c=>c.offer.currency===currency);
+   const total=sameCurrency?bundle.components.reduce((sum,c)=>sum+BigInt(c.quantity)*BigInt(c.offer.priceMinor),0n):null;
    return <StoreBundleSurface key={bundle.id} name={bundle.name}>
     {bundle.components.map(c=><Body key={c.offer.id}>{c.offer.title} · {c.offer.unit} × {c.quantity}</Body>)}
-    <Body emphasis="strong">إجمالي الحزمة · {formatMoney(total,currency)}</Body>
+    {total!==null?<Body emphasis="strong">إجمالي الحزمة · {formatMoney(total,currency)}</Body>:<Body color="warning">عملات المكونات مختلفة؛ راجع كل صنف.</Body>}
     <Button onPress={()=>setMessage(onAddBundle(bundle)?'أُضيفت الحزمة إلى السلة التجريبية.':'تعذّر إضافة الحزمة إلى السلة التجريبية. راجع الكميات.')}>إضافة حزمة {bundle.name}</Button>
    </StoreBundleSurface>;
   })}

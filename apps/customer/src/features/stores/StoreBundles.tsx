@@ -59,10 +59,11 @@ export function StoreBundles({api,storeId,disabled,onAdd}:{api:ReturnType<typeof
   {rows?.map(bundle=>{
    const currency=bundle.components[0]?.offer.currency;
    if(!currency)return null;
-   const total=Number(bundle.components.reduce((sum,c)=>sum+BigInt(c.quantity)*BigInt(c.offer.priceMinor),0n));
+   const sameCurrency=bundle.components.every(c=>c.offer.currency===currency);
+   const total=sameCurrency?bundle.components.reduce((sum,c)=>sum+BigInt(c.quantity)*BigInt(c.offer.priceMinor),0n):null;
    return <StoreBundleSurface key={bundle.id} name={bundle.name}>
     {bundle.components.map(c=><Body key={c.offer.id}>{c.offer.title} · {c.offer.unit} × {c.quantity} · {formatMoney(c.offer.priceMinor,c.offer.currency)}</Body>)}
-    <Body emphasis="strong">إجمالي الحزمة · {formatMoney(total,currency)}</Body>
+    {total!==null?<Body emphasis="strong">إجمالي الحزمة · {formatMoney(total,currency)}</Body>:<Body color="warning">عملات المكونات مختلفة؛ راجع كل صنف قبل الإضافة.</Body>}
     <Body color="muted">التوفر تقديري من المخزون المركزي ويُراجع عند الطلب.</Body>
     <Button disabled={disabled} onPress={()=>setMessage(onAdd(bundle)?'أُضيفت مكونات الحزمة للسلة.':'تعذّرت الإضافة. راجع كميات السلة وأسعارها.')}>إضافة حزمة {bundle.name}</Button>
    </StoreBundleSurface>;
