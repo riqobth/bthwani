@@ -57,10 +57,12 @@ export function parseReservationOfferDetail(value: unknown): ReservationOfferDet
           maxGuests: typeof p.maxGuests === 'number' && Number.isInteger(p.maxGuests) ? p.maxGuests : null,
         }))
     : undefined;
+  const coverImageUrl = typeof value.coverImageUrl === 'string' && value.coverImageUrl.length > 0 ? value.coverImageUrl : null;
   return {
     ...card,
     description: value.description,
     terms: value.terms,
+    coverImageUrl,
     ...(amenities ? { amenities } : {}),
     bookingDepositMinor,
     securityDepositMinor,

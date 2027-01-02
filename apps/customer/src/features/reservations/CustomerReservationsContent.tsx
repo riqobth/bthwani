@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import Feather from "@expo/vector-icons/Feather";
 import { useDesignTheme } from "@bthwani/ui/theme";
 import { radii, spacing } from "@bthwani/design-system";
@@ -688,26 +689,41 @@ export function CustomerReservationsContent({
               <View
                 style={{
                   borderRadius: radii.control,
+                  overflow: "hidden",
                   backgroundColor: palette.bg,
-                  padding: spacing.md,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: spacing.sm,
                 }}
               >
-                <Row alignItems="center" gap="sm" flex={1}>
-                  <Feather name={reservationCategoryIcon(selected.categoryName)} size={28} color={palette.fg} accessible={false} />
-                  <Stack gap="xxs" flex={1}>
-                    <Text style={{ color: palette.fg, fontSize: 17, fontWeight: "800" }}>{selected.title}</Text>
-                    <Text style={{ color: palette.fg, fontSize: 13, opacity: 0.9 }}>
-                      {selected.storeName} · {selected.categoryName} · {selected.city}
-                    </Text>
-                  </Stack>
-                </Row>
-                <Badge tone="accent">
-                  {selected.mode === "date_range" ? "إقامة" : "موعد"}
-                </Badge>
+                {selected.coverImageUrl ? (
+                  <ExpoImage
+                    source={{ uri: selected.coverImageUrl }}
+                    accessibilityLabel={selected.title}
+                    contentFit="cover"
+                    style={{ width: "100%", height: 170 }}
+                  />
+                ) : null}
+                <View
+                  style={{
+                    backgroundColor: palette.bg,
+                    padding: spacing.md,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: spacing.sm,
+                  }}
+                >
+                  <Row alignItems="center" gap="sm" flex={1}>
+                    <Feather name={reservationCategoryIcon(selected.categoryName)} size={24} color={palette.fg} accessible={false} />
+                    <Stack gap="xxs" flex={1}>
+                      <Text style={{ color: palette.fg, fontSize: 17, fontWeight: "800" }}>{selected.title}</Text>
+                      <Text style={{ color: palette.fg, fontSize: 13, opacity: 0.9 }}>
+                        {selected.storeName} · {selected.categoryName} · {selected.city}
+                      </Text>
+                    </Stack>
+                  </Row>
+                  <Badge tone="accent">
+                    {selected.mode === "date_range" ? "إقامة" : "موعد"}
+                  </Badge>
+                </View>
               </View>
             );
           })()}
@@ -1134,16 +1150,27 @@ export function CustomerReservationsContent({
                             borderRadius: radii.control,
                             overflow: "hidden",
                             backgroundColor: palette.bg,
-                            height: 108,
+                            height: 112,
                             alignItems: "center",
                             justifyContent: "center",
                             gap: 6,
                           }}
                         >
-                          <Feather name={reservationCategoryIcon(offer.categoryName)} size={32} color={palette.fg} accessible={false} />
-                          <Text style={{ color: palette.fg, fontSize: 13, fontWeight: "700" }}>
-                            {offer.categoryName}
-                          </Text>
+                          {offer.coverImageUrl ? (
+                            <ExpoImage
+                              source={{ uri: offer.coverImageUrl }}
+                              accessibilityLabel={offer.title}
+                              contentFit="cover"
+                              style={{ width: "100%", height: "100%" }}
+                            />
+                          ) : (
+                            <>
+                              <Feather name={reservationCategoryIcon(offer.categoryName)} size={32} color={palette.fg} accessible={false} />
+                              <Text style={{ color: palette.fg, fontSize: 13, fontWeight: "700" }}>
+                                {offer.categoryName}
+                              </Text>
+                            </>
+                          )}
                           <View style={{ position: "absolute", top: 8, right: 8 }}>
                             <Badge tone="accent">
                               {offer.mode === "date_range" ? "إقامة" : "موعد"}
