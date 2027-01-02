@@ -715,6 +715,11 @@ export function CustomerReservationsContent({
             </Stack>
           ) : null}
           {detailTab === "book" ? <>
+          <Stack gap="sm" padding="sm" background="surface" radius="control" borderWidth={1} borderColor="border">
+            <Row alignItems="center" gap="xs">
+              <Badge tone="accent">1</Badge>
+              <Body emphasis="strong">{selected.mode === "date_range" ? "التاريخ والمدة" : "تاريخ ووقت الموعد"}</Body>
+            </Row>
           <Field
             label={
               selected.mode === "date_range" ? "تاريخ الوصول" : "تاريخ الموعد"
@@ -749,6 +754,12 @@ export function CustomerReservationsContent({
               autoCapitalize="none"
             />
           )}
+          </Stack>
+          <Stack gap="sm" padding="sm" background="surface" radius="control" borderWidth={1} borderColor="border">
+            <Row alignItems="center" gap="xs">
+              <Badge tone="accent">2</Badge>
+              <Body emphasis="strong">بيانات الحضور والتواصل</Body>
+            </Row>
           <Field
             label={
               selected.mode === "date_range"
@@ -791,34 +802,34 @@ export function CustomerReservationsContent({
               }
             />
           </Card>
-          {(() => {
-            const estimate = estimateReservationTotal(selected, form);
-            if (estimate === null) return null;
-            return (
-              <Row
-                alignItems="center"
-                justifyContent="space-between"
-                gap="sm"
-                padding="md"
-                background="tint"
-                radius="control"
-              >
-                <Body emphasis="strong">الإجمالي التقديري</Body>
-                <ItemTitle>{formatMoney(estimate, selected.currency)}</ItemTitle>
+          </Stack>
+          <Stack gap="sm" padding="sm" background="tint" radius="control" borderWidth={1} borderColor="border">
+            <Row alignItems="center" justifyContent="space-between" gap="sm">
+              <Row alignItems="center" gap="xs">
+                <Badge tone="accent">3</Badge>
+                <Body emphasis="strong">التأكيد</Body>
               </Row>
-            );
-          })()}
-          <Button
-            variant="primary"
-            disabled={busy}
-            onPress={() => void submitRequest()}
-          >
-            {busy
-              ? "جارٍ إرسال الطلب…"
-              : pendingCommand.current
-                ? "إعادة المحاولة الآمنة"
-                : "إرسال طلب الحجز"}
-          </Button>
+              {(() => {
+                const estimate = estimateReservationTotal(selected, form);
+                return (
+                  <ItemTitle>
+                    {estimate !== null ? formatMoney(estimate, selected.currency) : offerPrice(selected)}
+                  </ItemTitle>
+                );
+              })()}
+            </Row>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onPress={() => void submitRequest()}
+            >
+              {busy
+                ? "جارٍ إرسال الطلب…"
+                : pendingCommand.current
+                  ? "إعادة المحاولة الآمنة"
+                  : "إرسال طلب الحجز"}
+            </Button>
+          </Stack>
           </> : null}
           <Button
             compact
@@ -859,12 +870,6 @@ export function CustomerReservationsContent({
           </Row>
           {activeTab === "offers" ? <>
           <Stack gap="xs">
-            <Row gap="xs" alignItems="flex-end">
-              <Stack flex={1}>
-                <Field label="" placeholder="ابحث عن شاليه، فندق، مزرعة…" value={offerSearch} onChangeText={setOfferSearch} autoCapitalize="none" returnKeyType="search" onSubmitEditing={() => void applyOfferFilter(categoryId, offerSearch)} />
-              </Stack>
-              <Button compact variant="tonal" disabled={offers === null} onPress={() => void applyOfferFilter(categoryId, offerSearch)}>بحث</Button>
-            </Row>
             {appliedSearch || categoryId !== null ? (
               <Row gap="xs" alignItems="center" justifyContent="space-between">
                 <Body size="caption" color="muted" role="status">

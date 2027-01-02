@@ -18,11 +18,11 @@ const { formatMoney, parseMoneyInput, moneyInputText } = await import(
 );
 
 test("formatMoney isolates YER-SANAA and YER-ADEN with distinct labels", () => {
-  assert.equal(formatMoney(150050, "YER-SANAA"), "1,500.50 ر.ي.صنعاء");
-  assert.equal(formatMoney(150050, "YER-ADEN"), "1,500.50 ر.ي.عدن");
+  assert.equal(formatMoney(150050, "YER-SANAA"), "1,500.50 ر.ي (قديم)");
+  assert.equal(formatMoney(150050, "YER-ADEN"), "1,500.50 ر.ي (جديد)");
   assert.equal(formatMoney(150050, "YER"), "1,500.50 YER");
-  assert.equal(formatMoney(-25000, "YER-ADEN"), "-250.00 ر.ي.عدن");
-  assert.equal(formatMoney(1234n, "YER-SANAA"), "12.34 ر.ي.صنعاء");
+  assert.equal(formatMoney(-25000, "YER-ADEN"), "-250.00 ر.ي (جديد)");
+  assert.equal(formatMoney(1234n, "YER-SANAA"), "12.34 ر.ي (قديم)");
 });
 
 test("parseMoneyInput and moneyInputText support regional Yemen currencies", () => {

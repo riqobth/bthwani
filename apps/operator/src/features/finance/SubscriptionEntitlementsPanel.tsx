@@ -500,8 +500,8 @@ export function SubscriptionEntitlementsPanel({
           </Form.Item>
           <Form.Item name="currency" label="العملة" rules={[{ required: true }]}>
             <Select options={[
-              { value: 'YER-SANAA', label: 'YER-SANAA (صنعاء)' },
-              { value: 'YER-ADEN', label: 'YER-ADEN (عدن)' },
+              { value: 'YER-SANAA', label: 'YER-SANAA (صنعاء · قديم)' },
+              { value: 'YER-ADEN', label: 'YER-ADEN (عدن · جديد)' },
               { value: 'YER', label: 'YER' },
               { value: 'SAR', label: 'SAR' },
               { value: 'USD', label: 'USD' },
@@ -584,8 +584,8 @@ export function SubscriptionEntitlementsPanel({
               </Form.Item>
               <Form.Item name="overageCurrency" label="عملة التجاوز">
                 <Select style={{ width: 140 }} options={[
-                  { value: 'YER-SANAA', label: 'YER-SANAA' },
-                  { value: 'YER-ADEN', label: 'YER-ADEN' },
+                  { value: 'YER-SANAA', label: 'YER-SANAA (قديم)' },
+                  { value: 'YER-ADEN', label: 'YER-ADEN (جديد)' },
                   { value: 'YER', label: 'YER' },
                   { value: 'SAR', label: 'SAR' },
                   { value: 'USD', label: 'USD' },
