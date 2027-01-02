@@ -237,7 +237,9 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if raw, found := fields["paymentMode"]; found {
 		value, ok := raw.(string)
 		mode := httpapi.CreateOrderInputPaymentMode(value)
-		if !ok || !mode.Valid() || ((mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
+		pickupCash := mode == httpapi.CreateOrderInputPaymentModeCash &&
+			out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodPickup && out.DeliverySource == nil
+		if !ok || !mode.Valid() || (!pickupCash && (mode == httpapi.CreateOrderInputPaymentModeCash || mode == httpapi.CreateOrderInputPaymentModeMixed) &&
 			(out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
 				out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani)) {
 			return out, nil, nil, false

@@ -251,7 +251,8 @@ export function OrdersPanel({ client,session,storeId,storeName,storeCity,storeAd
          disabled={busy}
          onPress={() => onTransition(order.id, { action: 'complete', revision: order.revision })}
         >
-         إكمال الطلب
+         {order.handoverMethod==='pickup'&&order.paymentStatus==='cash_due'
+          ?'تأكيد استلام النقد وتسليم الطلب':'إكمال الطلب'}
         </Button>
        ) : null}
       </Stack>
