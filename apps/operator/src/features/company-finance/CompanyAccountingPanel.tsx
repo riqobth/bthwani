@@ -63,6 +63,11 @@ export function CompanyAccountingPanel({
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [summary, setSummary] = useState<AccountingBookSummary | null>(null);
   const [entries, setEntries] = useState<AccountingEntry[]>([]);
+  const [entriesMore, setEntriesMore] = useState(false);
+  const [entriesLoadingMore, setEntriesLoadingMore] = useState(false);
+  const [allocationEntries, setAllocationEntries] = useState<AccountingEntry[]>([]);
+  const [allocationMore, setAllocationMore] = useState(false);
+  const [allocationLoading, setAllocationLoading] = useState(false);
   const [allocations, setAllocations] = useState<AccountingAllocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +78,7 @@ export function CompanyAccountingPanel({
   const [receiptTarget, setReceiptTarget] = useState<AccountingEntry | null>(null);
   const [saving, setSaving] = useState(false);
   const readVersion = useRef(0);
+  const allocationVersion = useRef(0);
 
   const [entryForm] = Form.useForm();
   const [partyForm] = Form.useForm();
@@ -107,6 +113,8 @@ export function CompanyAccountingPanel({
     setError(null);
     setSummary(null);
     setEntries([]);
+    setEntriesMore(false);
+    setEntriesLoadingMore(false);
     setAllocations([]);
     try {
       const [sum, page, alloc] = await Promise.all([
@@ -117,6 +125,7 @@ export function CompanyAccountingPanel({
       if (version !== readVersion.current) return;
       setSummary(sum);
       setEntries(page.items);
+      setEntriesMore(page.hasMore);
       setAllocations(alloc.items);
     } catch (err) {
       if (version === readVersion.current) handleFailure(err, "تعذر تحميل بيانات المالية الداخلية للشركة.");
@@ -129,6 +138,46 @@ export function CompanyAccountingPanel({
     void load();
     return () => { ++readVersion.current; };
   }, [load]);
+
+  const loadMoreEntries = async () => {
+    const version = readVersion.current;
+    setEntriesLoadingMore(true);
+    try {
+      const page = await client.listCompanyAccountingEntries(session, { currency, period, after: entries.length });
+      if (version !== readVersion.current) return;
+      setEntries((current) => [...current, ...page.items]);
+      setEntriesMore(page.hasMore);
+    } catch (err) {
+      if (version === readVersion.current) handleFailure(err, "تعذر تحميل المزيد من القيود.");
+    } finally {
+      if (version === readVersion.current) setEntriesLoadingMore(false);
+    }
+  };
+
+  const loadAllocationEntries = useCallback(async (after = 0) => {
+    const version = ++allocationVersion.current;
+    setAllocationLoading(true);
+    try {
+      // A payment and its invoice can belong to different periods.
+      const page = await client.listCompanyAccountingEntries(session, { currency, after });
+      if (version !== allocationVersion.current) return;
+      setAllocationEntries((current) => after ? [...current, ...page.items] : page.items);
+      setAllocationMore(page.hasMore);
+    } catch (err) {
+      if (version === allocationVersion.current) handleFailure(err, "تعذر تحميل قيود التخصيص.");
+    } finally {
+      if (version === allocationVersion.current) setAllocationLoading(false);
+    }
+  }, [client, currency, handleFailure, session]);
+
+  useEffect(() => {
+    if (allocOpen) {
+      setAllocationEntries([]);
+      setAllocationMore(false);
+      void loadAllocationEntries();
+    }
+    return () => { ++allocationVersion.current; };
+  }, [allocOpen, loadAllocationEntries]);
 
   const submitEntry = async () => {
     try {
@@ -428,6 +477,11 @@ export function CompanyAccountingPanel({
             },
           ]}
         />
+        {entriesMore ? (
+          <Button loading={entriesLoadingMore} onClick={() => void loadMoreEntries()}>
+            تحميل قيود إضافية
+          </Button>
+        ) : null}
       </Card>
 
       <Card title={`التخصيصات النشطة (${allocations.filter((a) => !a.releasedAt).length})`}>
@@ -465,7 +519,7 @@ export function CompanyAccountingPanel({
         <Form form={allocForm} layout="vertical">
           <Form.Item name="invoiceEntryId" label="الفاتورة / استحقاق الأجر" rules={[{ required: true }]}>
             <Select
-              options={entries
+              options={allocationEntries
                 .filter((e) => !e.reversedByEntryId && (e.entryKind === "sale_invoice" || e.entryKind === "supplier_bill" || e.entryKind === "wage_accrual"))
                 .map((e) => ({
                   value: e.id,
@@ -475,7 +529,7 @@ export function CompanyAccountingPanel({
           </Form.Item>
           <Form.Item name="paymentEntryId" label="الدفعة / القبض / السلفة" rules={[{ required: true }]}>
             <Select
-              options={entries
+              options={allocationEntries
                 .filter((e) => !e.reversedByEntryId && (e.entryKind === "receipt" || e.entryKind === "payment" || e.entryKind === "advance" || e.entryKind === "wage_payment"))
                 .map((e) => ({
                   value: e.id,
@@ -483,6 +537,11 @@ export function CompanyAccountingPanel({
                 }))}
             />
           </Form.Item>
+          {allocationMore ? (
+            <Button loading={allocationLoading} onClick={() => void loadAllocationEntries(allocationEntries.length)}>
+              تحميل قيود إضافية للتخصيص
+            </Button>
+          ) : allocationLoading ? <Typography.Text>جارٍ تحميل القيود…</Typography.Text> : null}
           <Form.Item name="amountMinor" label={`المبلغ المخصص (${currency})`} rules={[{ required: true }]}>
             <InputNumber min={1} style={{ width: "100%" }} />
           </Form.Item>
