@@ -48,6 +48,63 @@ interface PendingDraft {
   amountMinor: string;
   entryDate: string;
   description: string;
+  partyId?: number;
+}
+
+interface PendingAllocation {
+  ownerKey: string;
+  commandId: string;
+  invoiceEntryId: number;
+  paymentEntryId: number;
+  amountMinor: number;
+}
+
+interface PendingParty {
+  ownerKey: string;
+  commandId: string;
+  name: string;
+  kind: "customer" | "supplier";
+}
+
+function partySlot(ownerKey: string) {
+  if (!/^[a-f0-9]{64}$/.test(ownerKey)) return null;
+  try {
+    return createCommandSlot<PendingParty>({
+      prefix: "bthwani.merchant.accounting.v2.", scope: ownerKey, entityKey: "party",
+      storage: Platform.OS === "web" ? webCommandStorage : nativeCommandStorage,
+      environment: Platform.OS === "web" ? undefined : nativeCommandEnvironment(
+        process.env.EXPO_PUBLIC_API_URL ?? "", process.env.EXPO_PUBLIC_IDENTITY_URL ?? ""),
+      validate: (value): value is PendingParty => {
+        if (!value || typeof value !== "object") return false;
+        const d = value as PendingParty;
+        return d.ownerKey === ownerKey && typeof d.commandId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.commandId) &&
+          typeof d.name === "string" && d.name.length > 0 && d.name.length <= 120 &&
+          (d.kind === "customer" || d.kind === "supplier");
+      },
+      requestId: d => d.commandId,
+    });
+  } catch { return null; }
+}
+
+function allocationSlot(ownerKey: string) {
+  if (!/^[a-f0-9]{64}$/.test(ownerKey)) return null;
+  try {
+    return createCommandSlot<PendingAllocation>({
+      prefix: "bthwani.merchant.accounting.v2.", scope: ownerKey, entityKey: "allocation",
+      storage: Platform.OS === "web" ? webCommandStorage : nativeCommandStorage,
+      environment: Platform.OS === "web" ? undefined : nativeCommandEnvironment(
+        process.env.EXPO_PUBLIC_API_URL ?? "", process.env.EXPO_PUBLIC_IDENTITY_URL ?? ""),
+      validate: (value): value is PendingAllocation => {
+        if (!value || typeof value !== "object") return false;
+        const d = value as PendingAllocation;
+        return d.ownerKey === ownerKey && typeof d.commandId === "string" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.commandId) &&
+          [d.invoiceEntryId, d.paymentEntryId, d.amountMinor].every(n => Number.isSafeInteger(n) && n > 0);
+      },
+      requestId: d => d.commandId,
+    });
+  } catch { return null; }
 }
 
 function accountingDraftSlot(ownerKey: string) {
@@ -65,7 +122,8 @@ function accountingDraftSlot(ownerKey: string) {
           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(d.commandId) &&
           Object.hasOwn(ENTRY_LABELS, d.entryKind) && d.entryKind !== ("reversal" as string) &&
           typeof d.amountMinor === "string" && Number.isSafeInteger(Number(d.amountMinor)) && Number(d.amountMinor) > 0 &&
-          typeof d.entryDate === "string" && typeof d.description === "string";
+          typeof d.entryDate === "string" && typeof d.description === "string" &&
+          (d.partyId === undefined || Number.isSafeInteger(d.partyId) && d.partyId > 0);
       },
       requestId: (draft) => draft.commandId,
     });
@@ -97,7 +155,16 @@ export function MerchantPrivateBookPanel({
   const [amountMinor, setAmountMinor] = useState("");
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
+  const [partyId, setPartyId] = useState<number | undefined>();
+  const [partyName, setPartyName] = useState("");
+  const [partyKind, setPartyKind] = useState<"customer" | "supplier">("customer");
   const slot = useMemo(() => accountingDraftSlot(ownerKey), [ownerKey]);
+  const allocSlot = useMemo(() => allocationSlot(ownerKey), [ownerKey]);
+  const partiesSlot = useMemo(() => partySlot(ownerKey), [ownerKey]);
+  const [pendingAllocation, setPendingAllocation] = useState<PendingAllocation | "unavailable" | null>(
+    () => allocSlot?.read() ?? (allocSlot ? null : "unavailable"));
+  const [pendingParty, setPendingParty] = useState<PendingParty | "unavailable" | null>(
+    () => partiesSlot?.read() ?? (partiesSlot ? null : "unavailable"));
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | "unavailable" | null>(() => slot?.read() ?? (slot ? null : "unavailable"));
 
   // Single-document share preview (never exposes other entries or books)
@@ -152,6 +219,7 @@ export function MerchantPrivateBookPanel({
       amountMinor: String(amount),
       entryDate: dateVal,
       description: descVal,
+      partyId: retryDraft ? retryDraft.partyId : partyId,
     };
     setBusy(true);
     setError(null);
@@ -169,6 +237,7 @@ export function MerchantPrivateBookPanel({
         amountMinor: amount,
         currency,
         description: descVal,
+        partyId: draft.partyId,
       });
       slot.remove(commandId);
       setPendingDraft(slot.read());
@@ -213,34 +282,78 @@ export function MerchantPrivateBookPanel({
     }
   };
 
-  const submitAllocation = async () => {
-    const invId = Number(allocInvoiceId.trim());
-    const payId = Number(allocPaymentId.trim());
-    const amt = Number(allocAmount.trim());
-    if (!Number.isInteger(invId) || invId < 1 || !Number.isInteger(payId) || payId < 1 || !Number.isInteger(amt) || amt <= 0) {
+  const submitParty = async (retry?: PendingParty) => {
+    if (!partiesSlot || busy) return;
+    const saved = partiesSlot.read();
+    if (retry ? !saved || saved === "unavailable" || saved.commandId !== retry.commandId : saved !== null) return;
+    const draft: PendingParty = retry ?? {
+      ownerKey, commandId: merchantRequestId(), name: partyName.trim(), kind: partyKind,
+    };
+    if (!draft.name || draft.name.length > 120) return;
+    if (!retry && !partiesSlot.write(draft)) { setError("تعذر حفظ محاولة إضافة الطرف."); return; }
+    setPendingParty(draft);
+    setBusy(true);
+    setError(null);
+    try {
+      const party = await client.createMyAccountingParty(session, {
+        commandId: draft.commandId, name: draft.name, kind: draft.kind, currency,
+      });
+      partiesSlot.remove(draft.commandId);
+      setPendingParty(partiesSlot.read());
+      setPartyId(party.id);
+      setPartyName("");
+      await load();
+    } catch (err) {
+      if (isDefiniteWriteRejection(err)) {
+        partiesSlot.remove(draft.commandId);
+        setPendingParty(partiesSlot.read());
+        setError("تعذر إضافة الطرف.");
+      } else setError("لم تتأكد إضافة الطرف. أعد محاولة الطلب المحفوظ.");
+    } finally { setBusy(false); }
+  };
+
+  const submitAllocation = async (retry?: PendingAllocation) => {
+    const invId = retry?.invoiceEntryId ?? Number(allocInvoiceId.trim());
+    const payId = retry?.paymentEntryId ?? Number(allocPaymentId.trim());
+    const amt = retry?.amountMinor ?? Number(allocAmount.trim());
+    if (!Number.isSafeInteger(invId) || invId < 1 || !Number.isSafeInteger(payId) || payId < 1 || !Number.isSafeInteger(amt) || amt <= 0) {
       setError("أدخل معرّف الفاتورة والدفعة والمبلغ بشكل صحيح.");
       return;
     }
+    if (!allocSlot || busy) return;
+    const saved = allocSlot.read();
+    if (retry ? !saved || saved === "unavailable" || saved.commandId !== retry.commandId : saved !== null) return;
+    const draft: PendingAllocation = retry ?? {
+      ownerKey, commandId: merchantRequestId(), invoiceEntryId: invId, paymentEntryId: payId, amountMinor: amt,
+    };
+    if (!retry && !allocSlot.write(draft)) { setError("تعذر حفظ محاولة التخصيص."); return; }
+    setPendingAllocation(draft);
     setBusy(true);
     setError(null);
     try {
       await client.allocateMyAccountingEntry(session, {
-        commandId: merchantRequestId(),
+        commandId: draft.commandId,
         currency,
         invoiceEntryId: invId,
         paymentEntryId: payId,
         amountMinor: amt,
       });
+      allocSlot.remove(draft.commandId);
+      setPendingAllocation(allocSlot.read());
       setAllocInvoiceId("");
       setAllocPaymentId("");
       setAllocAmount("");
       setMessage("تم تخصيص الدفعة دون إنشاء حركة نقد ثانية.");
       await load();
     } catch (err) {
+      if (isDefiniteWriteRejection(err)) {
+        allocSlot.remove(draft.commandId);
+        setPendingAllocation(allocSlot.read());
+      }
       if (err instanceof ServiceError && err.status === 409) {
         setError("تجاوز المبلغ المتاح أو أحد القيدين معكوس.");
       } else {
-        setError("تعذر تخصيص الدفعة.");
+        setError("لم تتأكد نتيجة التخصيص. أعد محاولة الطلب المحفوظ.");
       }
     } finally {
       setBusy(false);
@@ -341,6 +454,22 @@ export function MerchantPrivateBookPanel({
               </Button>
             ))}
           </Row>
+          <Body color="muted">الطرف المرتبط بالقيد لتخصيص الدفعات لاحقًا</Body>
+          <Row gap="sm" flexWrap="wrap">
+            <Button variant={partyId === undefined ? "tonal" : "secondary"} onPress={() => setPartyId(undefined)}>دون طرف</Button>
+            {summary?.parties.filter(p => p.kind === "customer" || p.kind === "supplier").map(p =>
+              <Button key={p.id} variant={partyId === p.id ? "tonal" : "secondary"} onPress={() => setPartyId(p.id)}>{p.name}</Button>
+            )}
+          </Row>
+          <Row gap="sm" flexWrap="wrap">
+            <Button variant={partyKind === "customer" ? "tonal" : "secondary"} onPress={() => setPartyKind("customer")}>عميل</Button>
+            <Button variant={partyKind === "supplier" ? "tonal" : "secondary"} onPress={() => setPartyKind("supplier")}>مورد</Button>
+          </Row>
+          <Field label="اسم طرف جديد" value={partyName} onChangeText={setPartyName} maxLength={120} />
+          {pendingParty && pendingParty !== "unavailable" ?
+            <Button disabled={busy} onPress={() => void submitParty(pendingParty)}>إعادة محاولة إضافة {pendingParty.name}</Button> :
+            <Button variant="secondary" disabled={busy || !!pendingParty || !partyName.trim()} onPress={() => void submitParty()}>إضافة الطرف</Button>}
+          {pendingParty === "unavailable" ? <Body role="alert">تعذر قراءة محاولة إضافة الطرف المحفوظة.</Body> : null}
           <Field label={`المبلغ (${currency})`} value={amountMinor} onChangeText={setAmountMinor} />
           <Field label="التاريخ (YYYY-MM-DD)" value={entryDate} onChangeText={setEntryDate} />
           <Field label="الوصف" value={description} onChangeText={setDescription} />
@@ -358,9 +487,10 @@ export function MerchantPrivateBookPanel({
             <Field label="رقم الدفعة / السلفة" value={allocPaymentId} onChangeText={setAllocPaymentId} />
             <Field label={`المبلغ (${currency})`} value={allocAmount} onChangeText={setAllocAmount} />
           </Row>
-          <Button variant="secondary" disabled={busy} onPress={() => void submitAllocation()}>
-            تخصيص
-          </Button>
+          {pendingAllocation && pendingAllocation !== "unavailable" ?
+            <Button disabled={busy} onPress={() => void submitAllocation(pendingAllocation)}>إعادة محاولة التخصيص المحفوظ</Button> :
+            <Button variant="secondary" disabled={busy || !!pendingAllocation} onPress={() => void submitAllocation()}>تخصيص</Button>}
+          {pendingAllocation === "unavailable" ? <Body role="alert">تعذر قراءة محاولة التخصيص المحفوظة.</Body> : null}
           {activeAllocations.length > 0 ? (
             <Stack gap="xs">
               {activeAllocations.map((a) => (
