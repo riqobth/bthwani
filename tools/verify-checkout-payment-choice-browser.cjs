@@ -50,6 +50,8 @@ async function login(browser,role,host){
     await options.or(invoice).first().waitFor({timeout:30000});
     if(!await options.isVisible())await invoice.click();
     await options.waitFor();
+    assert.equal(await options.getByRole('radio',{checked:true}).count(),0,'Customer must choose a payment method');
+    await page.getByText('اختر طريقة الدفع المناسبة لك.').waitFor();
     if(mode==='wallet'){
      await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
      await page.getByText(/يتوفر النقد والدفع المختلط حاليًا/).waitFor();
@@ -76,6 +78,7 @@ async function login(browser,role,host){
     await page.getByPlaceholder('اسم المستلم').fill('عميل تجريبي');
     await page.getByPlaceholder('عنوان التوصيل').fill('شارع تجريبي، مبنى ١');
     await options.getByRole('radio',{name:{wallet:'المحفظة',cash:'الدفع نقدًا عند الاستلام',mixed:'المحفظة والنقد'}[mode],exact:true}).click();
+    assert.equal(await options.getByRole('radio',{checked:true}).count(),1);
     if(mode==='mixed'){
      const mixed=page.getByTestId('checkout-mixed-payment');
      await mixed.getByLabel('المبلغ من المحفظة').fill('1');
@@ -94,7 +97,7 @@ async function login(browser,role,host){
       riskConfirmed:response.request().postDataJSON().riskConfirmed}));
     const order=await response.json();
     const body=response.request().postDataJSON();
-    assert.equal(body.paymentMode??'wallet',mode);
+    assert.equal(body.paymentMode,mode);
     const receipt=page.getByTestId('customer-order-receipt');
     await receipt.waitFor({timeout:30000});
     if(mode!=='cash'){

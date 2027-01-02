@@ -196,7 +196,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const platformDelivery=effectiveMethod==='delivery'&&effectiveSource==='bthwani';
  const selectedMode=availableMode==='choice'
   ? (paymentSelection&&paymentSelection.scope===eligibilityScope&&
-     (paymentSelection.mode==='wallet'||platformDelivery)?paymentSelection.mode:'wallet')
+     (paymentSelection.mode==='wallet'||platformDelivery)?paymentSelection.mode:undefined)
   : availableMode;
  const walletMinor=review.currency?parseMoneyInput(walletInput,review.currency):null;
  const mixedRequired=selectedMode==='mixed'&&payableTotal!==null&&payableTotal>0;
@@ -213,6 +213,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
   setCashSelection(mode==='cash'?cashScope:null);setConfirmedCash(null);setWalletInput('');
  };
  useEffect(()=>{void eligibilityScope;setWalletInput('');setCashSelection(null);setConfirmedCash(null)},[eligibilityScope, setConfirmedCash, setWalletInput, setCashSelection]);
+ useEffect(()=>{
+  if(!platformDelivery)setPaymentSelection(value=>value&&value.mode!=='wallet'?undefined:value);
+ },[platformDelivery]);
  const previousBusy=useRef(busy);
  const recheckAvailability=()=>{
   setAvailability(null);setCashSelection(null);setAttempt(n=>n+1);
@@ -239,6 +242,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const cashRequired=payableTotal!==null&&payableTotal>0&&selectedMode==='cash';
  const platformCollectionRequired=cashRequired||mixedRequired;
  const eligibilityBlocked=signedIn&&review.valid&&(!eligibilityScope||!currentAvailability||'failed' in currentAvailability||agreementGap||
+  (availableMode==='choice'&&!requiresPickup&&!selectedMode)||
   ((cashRequired||mixedRequired)&&(!selectionScope||cashSelection!==selectionScope)));
 
  useEffect(()=>{
@@ -287,7 +291,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const baseCheckout:CheckoutChoice={...baseChoice,...(effectiveMethod==='delivery'&&thresholdPolicy&&thresholdPolicy.version>0&&!thresholdBlocked?
   {deliveryThresholdReview:{version:thresholdPolicy.version,platformVersion:thresholdPolicy.platformVersion}}:{}),...(policies.revisions?{storePolicyRevisions:policies.revisions}:{}),...(payableTotal===null?{}:{expectedTotalMinor:payableTotal}),...(appliedCoupon?.quantityFingerprint||autoDiscount.quote?.discount?.quantityFingerprint?{quantityDiscountFingerprint:appliedCoupon?.quantityFingerprint??autoDiscount.quote?.discount?.quantityFingerprint}:{}),...(appliedCoupon?{couponCode:appliedCoupon.code}:autoDiscount.quote?{automaticDiscountReview:discountReview(autoDiscount.quote)}:{}),
   ...(mixedRequired&&selectionScope&&cashSelection===selectionScope&&walletMinor!==null?{paymentMode:'mixed' as const,walletMinor}:
-   cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
+   cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:
+   availableMode==='choice'&&selectedMode==='wallet'&&!requiresPickup?{paymentMode:'wallet' as const}:{})};
  const cashSelected=baseCheckout.paymentMode==='cash'||baseCheckout.paymentMode==='mixed';
  const qualificationScope=cashSelected&&scope&&session&&api?scope:null;
  const [qualification,setQualification]=useState<{scope:string;value:OrderQualification}|{scope:string;failed:true}>();
@@ -323,6 +328,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
  const checkoutHint=belowDeliveryMinimum?'أضف أصنافًا لبلوغ حد التوصيل أو اختر الاستلام.':
   agreementGap?'اتفاقية الدفع لهذا المتجر غير متاحة حاليًا.':
   !!currentAvailability&&'failed' in currentAvailability?'تعذّر التحقق من الدفع. أعد التحقق في قسم الدفع.':
+  availableMode==='choice'&&!requiresPickup&&!selectedMode?'اختر طريقة الدفع قبل تأكيد الطلب.':
   eligibilityBlocked?'راجع طريقة الدفع قبل التأكيد.':
   effectiveMethod==='delivery'&&(!deliveryValid||staleAddress)?'أكمل عنوان المستلم وراجع موقع التوصيل.':
   stalePickup?'اختر موقع استلام متاحًا.':
@@ -590,6 +596,7 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
       disabled={disabled} onPress={()=>choosePayment(mode)}/>;
     })}
     </Stack>
+    {!selectedMode?<Body size="caption" color="muted">اختر طريقة الدفع المناسبة لك.</Body>:null}
     {!platformDelivery?<Body size="caption" color="muted">يتوفر النقد والدفع المختلط حاليًا مع كابتن بثواني عند التوصيل.</Body>:null}
    </>:null}
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
