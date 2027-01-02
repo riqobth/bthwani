@@ -20,6 +20,7 @@ import { StoreAgreementReadiness } from '../agreements/StoreAgreementReadiness';
 import { StorePublicationStatus } from '../stores/publication/StorePublicationStatus';
 import { StoreSearchReadiness } from '../stores/publication/StoreSearchReadiness';
 import { StoreSubscriptionBillingPanel } from '../agreements/StoreSubscriptionBillingPanel';
+import { StorePickupCommissionPanel } from '../agreements/StorePickupCommissionPanel';
 import { StoreDeliveryFundingPanel } from '../agreements/StoreDeliveryFundingPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import type { CatalogStockRequest } from '../catalog/catalog-list';
@@ -391,6 +392,7 @@ export function MerchantWorkspaceSections({
      onLoad={onLoadAgreements}
      onConsent={onConsentAgreement}
     >
+    {section === 'finance' && !logoutPending && scope ? <StorePickupCommissionPanel key={scope} client={client} session={session} scope={scope}/> : null}
     {section === 'finance' && !logoutPending ? <StoreDeliveryFundingPanel
      client={client} session={session} storeId={selected.id}
     /> : null}

@@ -39,8 +39,15 @@ BEGIN
    THEN RAISE EXCEPTION 'Unauthorized remittance'; END IF;
   IF finance.remit_pickup_commission(owner,merchant,'YER',fee+1,key)<>-1
    THEN RAISE EXCEPTION 'Overpayment accepted'; END IF;
-  rem:=finance.remit_pickup_commission(owner,merchant,'YER',fee,key);
-  IF rem<=0 OR finance.remit_pickup_commission(owner,merchant,'YER',fee,key)<>rem
+  IF finance.merchant_pickup_commission_balances(customer) IS NOT NULL
+   OR finance.remit_owned_pickup_commission(customer,'YER',fee,key)<>0
+   THEN RAISE EXCEPTION 'Unauthorized owner access'; END IF;
+  IF NOT EXISTS(SELECT FROM jsonb_array_elements(finance.merchant_pickup_commission_balances(owner)) b
+   WHERE b->>'currency'='YER' AND (b->>'outstandingMinor')::bigint>=fee
+     AND (b->>'availableMinor')::bigint>=fee)
+   THEN RAISE EXCEPTION 'Commission balance readback failed'; END IF;
+  rem:=finance.remit_owned_pickup_commission(owner,'YER',fee,key);
+  IF rem<=0 OR finance.remit_owned_pickup_commission(owner,'YER',fee,key)<>rem
    OR finance.remit_pickup_commission(owner,merchant,'YER',fee+1,key)<>-1
    THEN RAISE EXCEPTION 'Remittance replay failed'; END IF;
   IF (SELECT sum(amount_minor::numeric) FROM finance.postings WHERE entry_id=rem)<>0

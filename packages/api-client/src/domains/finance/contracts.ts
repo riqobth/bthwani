@@ -35,3 +35,7 @@ export type SyntheticMerchantPayoutInput=components['schemas']['SyntheticMerchan
 export type SyntheticCaptainPayoutInput=components['schemas']['SyntheticCaptainPayoutInput'];
 export type SyntheticPayoutReview=components['schemas']['SyntheticPayoutReview'];
 export type SyntheticMerchantPayoutDestination=components['schemas']['SyntheticMerchantPayoutDestination'];
+
+export type MerchantPickupCommissionBalance=components['schemas']['MerchantPickupCommissionBalances'][number];
+export type MerchantPickupCommissionRequest=components['schemas']['MerchantPickupCommissionRequest'];
+export type MerchantPickupCommissionReceipt=components['schemas']['MerchantPickupCommissionReceipt'];

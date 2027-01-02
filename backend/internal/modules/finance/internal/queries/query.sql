@@ -524,3 +524,10 @@ SELECT finance.publish_shopping_policy(sqlc.arg(subject)::uuid,sqlc.arg(expected
 
 -- name: ClearShoppingDelivery :one
 SELECT finance.clear_shopping_delivery(sqlc.arg(subject)::uuid,sqlc.arg(evidence)::bigint)::jsonb AS receipt;
+
+-- name: MerchantPickupCommissionBalances :one
+SELECT finance.merchant_pickup_commission_balances(sqlc.arg(subject)::uuid)::jsonb AS balances;
+
+-- name: RemitMerchantPickupCommission :one
+SELECT finance.remit_owned_pickup_commission(sqlc.arg(subject)::uuid,sqlc.arg(currency)::text,
+ sqlc.arg(amount)::bigint,sqlc.arg(request_id)::uuid)::bigint AS entry_id;

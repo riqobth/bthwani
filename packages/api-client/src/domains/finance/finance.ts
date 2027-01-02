@@ -36,6 +36,8 @@ validReturnEvidenceVersion,
 import { parseMeasuredQuantity } from "../catalog/measured-quantity";
 import { isNonNilUuid,storeId } from "../../validation/primitives";
 import { parseMerchantStoreAgreementReadiness } from "./payment-readiness-validation";
+import {parsePickupCommissionBalances,parsePickupCommissionReceipt,validPickupCommissionRequest} from './pickup-commission-validation';
+import type {MerchantPickupCommissionRequest} from './contracts';
 import {parseShoppingFinanceEvidence} from './shopping-finance-validation';
 function validSyntheticInput(provider: unknown, reference: unknown): reference is string {
   return (provider === "synthetic-a" || provider === "synthetic-b") && isNonNilUuid(reference) && reference === reference.toLowerCase();
@@ -108,6 +110,19 @@ export function financeOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseWallets(r.data);
+      }),
+    merchantPickupCommission: (s: Session) =>
+      bounded(async signal => {
+        const r=await api.GET("/merchant/pickup-commission",{signal,cache:"no-store",headers:writeHeaders(s)});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parsePickupCommissionBalances(r.data);
+      }),
+    remitMerchantPickupCommission: (s:Session,body:MerchantPickupCommissionRequest) =>
+      bounded(async signal => {
+        if(!validPickupCommissionRequest(body))throw new ServiceError(400);
+        const r=await api.POST("/merchant/pickup-commission",{signal,headers:writeHeaders(s),body});
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parsePickupCommissionReceipt(r.data,body);
       }),
     merchantWallets: (s: Session) =>
       bounded(async (signal) => {

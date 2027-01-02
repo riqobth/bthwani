@@ -1339,6 +1339,17 @@ func (q *Queries) MerchantPartialInspectedWalletRefund(ctx context.Context, arg 
 	return receipt, err
 }
 
+const merchantPickupCommissionBalances = `-- name: MerchantPickupCommissionBalances :one
+SELECT finance.merchant_pickup_commission_balances($1::uuid)::jsonb AS balances
+`
+
+func (q *Queries) MerchantPickupCommissionBalances(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, merchantPickupCommissionBalances, subject)
+	var balances []byte
+	err := row.Scan(&balances)
+	return balances, err
+}
+
 const merchantStorePaymentReadiness = `-- name: MerchantStorePaymentReadiness :one
 SELECT finance.merchant_store_payment_readiness($1::uuid,$2::bigint)::jsonb AS readiness
 `
@@ -2113,6 +2124,30 @@ type ReleaseOrderHoldParams struct {
 
 func (q *Queries) ReleaseOrderHold(ctx context.Context, arg ReleaseOrderHoldParams) (int64, error) {
 	row := q.db.QueryRow(ctx, releaseOrderHold, arg.Subject, arg.TargetOrder)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
+const remitMerchantPickupCommission = `-- name: RemitMerchantPickupCommission :one
+SELECT finance.remit_owned_pickup_commission($1::uuid,$2::text,
+ $3::bigint,$4::uuid)::bigint AS entry_id
+`
+
+type RemitMerchantPickupCommissionParams struct {
+	Subject   pgtype.UUID
+	Currency  string
+	Amount    int64
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) RemitMerchantPickupCommission(ctx context.Context, arg RemitMerchantPickupCommissionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, remitMerchantPickupCommission,
+		arg.Subject,
+		arg.Currency,
+		arg.Amount,
+		arg.RequestID,
+	)
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err
