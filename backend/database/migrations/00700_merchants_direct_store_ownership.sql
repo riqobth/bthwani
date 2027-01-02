@@ -11,6 +11,7 @@ CREATE OR REPLACE FUNCTION merchants.store_ownership_receipt(t merchants.store_o
   'revision',t.revision::text,'actorPersonId',t.actor_person_id,'recordedAt',t.recorded_at,'reason',t.reason);
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION merchants.store_ownership_receipt(t merchants.store_ownership_transfers) FROM PUBLIC;
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION merchants.transfer_store_ownership(subject uuid,target_store bigint,request_key uuid, expected bigint,from_merchant bigint,to_merchant bigint,evidence jsonb,reason text) RETURNS jsonb
@@ -67,6 +68,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION merchants.transfer_store_ownership(subject uuid,target_store bigint,request_key uuid, expected bigint,from_merchant bigint,to_merchant bigint,evidence jsonb,reason text) FROM PUBLIC;
+GRANT ALL ON FUNCTION merchants.transfer_store_ownership(subject uuid,target_store bigint,request_key uuid, expected bigint,from_merchant bigint,to_merchant bigint,evidence jsonb,reason text) TO scope_runtime;
 
 DROP FUNCTION IF EXISTS merchants.propose_store_transfer(uuid,bigint,uuid,bigint,bigint,bigint,uuid,uuid,uuid,text,text);
 DROP FUNCTION IF EXISTS merchants.operator_transfer_proposal(uuid,bigint,uuid);

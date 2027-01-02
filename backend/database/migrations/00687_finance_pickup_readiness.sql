@@ -9,3 +9,5 @@ CREATE OR REPLACE FUNCTION finance.customer_checkout_payment_readiness(target_st
    LEFT JOIN finance.store_agreement_versions v ON v.id=a.version_id),'agreement_gap') END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.customer_checkout_payment_readiness(target_store bigint, curr text) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.customer_checkout_payment_readiness(target_store bigint, curr text) TO scope_runtime;

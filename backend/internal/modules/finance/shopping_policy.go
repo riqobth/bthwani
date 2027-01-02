@@ -32,7 +32,7 @@ func (a Finance) SetOperatorShoppingPaymentPolicy(w http.ResponseWriter, r *http
 	revision, rok := httpapi.ParseStrictInt64(fields["revision"], 1, 9007199254740991)
 	bps, bok := httpapi.ParseStrictInt64(fields["initialBps"], 1, 10000)
 	key, kok := httpapi.ParseNonNilUUID(fields["requestId"])
-	if !ok || !rok || !bok || !kok {
+	if !ok || !rok || !bok || !kok || bps < 1 || bps > 10000 {
 		httpapi.WriteError(w, 400)
 		return
 	}

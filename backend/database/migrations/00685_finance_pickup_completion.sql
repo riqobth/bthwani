@@ -43,6 +43,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) TO scope_runtime;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION finance.order_acceptance_ready(target_order bigint) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
@@ -65,3 +67,4 @@ CREATE OR REPLACE FUNCTION finance.order_acceptance_ready(target_order bigint) R
  ),false);
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.order_acceptance_ready(target_order bigint) FROM PUBLIC;

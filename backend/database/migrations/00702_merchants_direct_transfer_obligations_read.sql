@@ -8,6 +8,7 @@ CREATE OR REPLACE FUNCTION merchants.store_ownership_receipt(t merchants.store_o
   'revision',t.revision::text,'actorPersonId',t.actor_person_id,'recordedAt',t.recorded_at,'reason',t.reason);
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION merchants.store_ownership_receipt(t merchants.store_ownership_transfers) FROM PUBLIC;
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION merchants.transfer_obligations_preview(subject uuid,target_store bigint) RETURNS jsonb

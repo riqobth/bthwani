@@ -16,8 +16,8 @@ CREATE TABLE finance.pickup_commission_remittances (
 );
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.remit_pickup_commission(subject uuid, target_merchant bigint, curr text, amount bigint, request_key uuid)
- RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+CREATE FUNCTION finance.remit_pickup_commission(subject uuid, target_merchant bigint, curr text, amount bigint, request_key uuid) RETURNS bigint
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE actor bigint; previous finance.pickup_commission_remittances%ROWTYPE;
  available bigint; clearing bigint; balance bigint; debt bigint; entry bigint; outstanding numeric;
 BEGIN
@@ -55,5 +55,5 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.remit_pickup_commission(subject uuid,target_merchant bigint,curr text,amount bigint,request_key uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.remit_pickup_commission(subject uuid,target_merchant bigint,curr text,amount bigint,request_key uuid) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.remit_pickup_commission(subject uuid, target_merchant bigint, curr text, amount bigint, request_key uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.remit_pickup_commission(subject uuid, target_merchant bigint, curr text, amount bigint, request_key uuid) TO scope_runtime;

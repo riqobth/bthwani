@@ -26,6 +26,8 @@ CREATE OR REPLACE FUNCTION finance.customer_checkout_payment_readiness(target_st
    LEFT JOIN finance.store_agreement_versions v ON v.id=a.version_id),'agreement_gap') END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.customer_checkout_payment_readiness(target_store bigint, curr text) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.customer_checkout_payment_readiness(target_store bigint, curr text) TO scope_runtime;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION finance.order_acceptance_ready(target_order bigint) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
@@ -49,6 +51,7 @@ CREATE OR REPLACE FUNCTION finance.order_acceptance_ready(target_order bigint) R
  ),false);
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.order_acceptance_ready(target_order bigint) FROM PUBLIC;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) RETURNS bigint
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
@@ -112,6 +115,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) TO scope_runtime;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION finance.mixed_wallet_held(target_order bigint) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
@@ -120,6 +125,7 @@ CREATE OR REPLACE FUNCTION finance.mixed_wallet_held(target_order bigint) RETURN
    ('order_release:'||target_order::text,'order_settle:'||target_order::text,'pickup_wallet_settle:'||target_order::text));
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.mixed_wallet_held(target_order bigint) FROM PUBLIC;
 -- +goose StatementBegin
 CREATE FUNCTION finance.pickup_wallet_settlement_evidence(target_order bigint) RETURNS boolean
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
@@ -180,3 +186,4 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION finance.order_tender_for_party(subject uuid, target_order bigint, target_store bigint) FROM PUBLIC;

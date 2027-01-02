@@ -49,7 +49,7 @@ export function DraftEditor({ client, profile, busy, change, save, contact, open
    if (live) setRead({client, attempt, items: items.filter(c => c.active && (c.destination === 'stores' || c.destination === 'reservations'))});
   }, () => { if (live) setRead({client, attempt, items: null}); });
   return () => { live = false; };
- }, [client, attempt, locked]);
+ }, [client, attempt]);
  const category = categories?.find(c => c.id === profile.categoryId);
  const activityLabel = category?.destination === 'stores' ? 'التسوق والتوصيل'
   : category?.destination === 'reservations' ? 'العروض والحجوزات' : undefined;

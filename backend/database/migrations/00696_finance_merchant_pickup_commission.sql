@@ -29,8 +29,8 @@ REVOKE ALL ON FUNCTION finance.merchant_pickup_commission_balances(subject uuid)
 GRANT ALL ON FUNCTION finance.merchant_pickup_commission_balances(subject uuid) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.remit_owned_pickup_commission(subject uuid,curr text,amount bigint,request_key uuid)
- RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+CREATE FUNCTION finance.remit_owned_pickup_commission(subject uuid,curr text,amount bigint,request_key uuid) RETURNS bigint
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE merchant bigint;
 BEGIN
  SELECT m.id INTO merchant FROM merchants.merchants m

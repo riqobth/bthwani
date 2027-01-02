@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {uuid} from 'expo';
 import * as SecureStore from 'expo-secure-store';
 import {Platform} from 'react-native';
@@ -35,22 +35,20 @@ export function StorePickupCommissionPanel({client,session,scope}:{client:Return
  const mounted=useRef(false);
  const running=useRef(false);
  const key=checkpointKey(scope);
- async function refresh(){
+ const refresh=useCallback(async()=>{
   try{
    const rows=await client.merchantPickupCommission(session);
    if(mounted.current)setBalances(rows);
   }catch{
    if(mounted.current){setBalances(null);setFailed(true);setMessage('تعذر تحميل عمولة الاستلام. أعد التحديث.');}
   }
- }
+ },[client,session]);
  useEffect(()=>{
   mounted.current=true;
   try{setPending(readCheckpoint(key));}catch{setFailed(true);setMessage('تعذر قراءة مرجع التسوية المحفوظ.');}
   void refresh();
   return ()=>{mounted.current=false;};
- // The panel is keyed by the authenticated account scope.
- // eslint-disable-next-line react-hooks/exhaustive-deps
- },[client,session,key]);
+ },[key,refresh]);
  async function remit(row?:MerchantPickupCommissionBalance){
   if(running.current)return;
   running.current=true;setBusy(true);setMessage('');
