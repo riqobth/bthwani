@@ -103,3 +103,9 @@ SELECT workforce.store_delete_shift(
     sqlc.arg('shift_id')::bigint,
     sqlc.arg('expected_revision')::bigint
 );
+
+-- name: HasOperatorPermission :one
+SELECT operators.has_permission(
+    sqlc.arg('subject')::uuid,
+    sqlc.arg('perm_key')::text
+)::boolean AS allowed;

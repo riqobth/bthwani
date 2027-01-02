@@ -173,6 +173,25 @@ func (q *Queries) CompanySaveShift(ctx context.Context, arg CompanySaveShiftPara
 	return company_save_shift, err
 }
 
+const hasOperatorPermission = `-- name: HasOperatorPermission :one
+SELECT operators.has_permission(
+    $1::uuid,
+    $2::text
+)::boolean AS allowed
+`
+
+type HasOperatorPermissionParams struct {
+	Subject pgtype.UUID
+	PermKey string
+}
+
+func (q *Queries) HasOperatorPermission(ctx context.Context, arg HasOperatorPermissionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOperatorPermission, arg.Subject, arg.PermKey)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const storeDeleteShift = `-- name: StoreDeleteShift :one
 SELECT workforce.store_delete_shift(
     $1::uuid,

@@ -10,7 +10,6 @@ import (
 )
 
 type Accounting struct {
-	db                   *pgxpool.Pool
 	queries              *queries.Queries
 	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
@@ -22,7 +21,6 @@ func New(
 	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool),
 ) *Accounting {
 	return &Accounting{
-		db:                   db,
 		queries:              queries.New(db),
 		requireLinkedSubject: requireLinkedSubject,
 		requireOperator:      requireOperator,
@@ -34,8 +32,11 @@ func (a Accounting) requireOperatorPermission(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return uuid.Nil, false
 	}
-	var allowed bool
-	if err := a.db.QueryRow(r.Context(), "SELECT operators.has_permission($1, $2)", actor, permKey).Scan(&allowed); err != nil {
+	allowed, err := a.queries.HasOperatorPermission(r.Context(), queries.HasOperatorPermissionParams{
+		Subject: toPGUUID(actor),
+		PermKey: permKey,
+	})
+	if err != nil {
 		httpapi.WriteError(w, http.StatusServiceUnavailable)
 		return uuid.Nil, false
 	}

@@ -178,3 +178,9 @@ SELECT accounting.company_list_receipt_links(
     sqlc.arg('currency_code')::text,
     sqlc.arg('target_entry')::bigint
 );
+
+-- name: HasOperatorPermission :one
+SELECT operators.has_permission(
+    sqlc.arg('subject')::uuid,
+    sqlc.arg('perm_key')::text
+)::boolean AS allowed;

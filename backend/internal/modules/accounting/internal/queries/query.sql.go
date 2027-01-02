@@ -322,6 +322,25 @@ func (q *Queries) CompanyReverseEntry(ctx context.Context, arg CompanyReverseEnt
 	return company_reverse_entry, err
 }
 
+const hasOperatorPermission = `-- name: HasOperatorPermission :one
+SELECT operators.has_permission(
+    $1::uuid,
+    $2::text
+)::boolean AS allowed
+`
+
+type HasOperatorPermissionParams struct {
+	Subject pgtype.UUID
+	PermKey string
+}
+
+func (q *Queries) HasOperatorPermission(ctx context.Context, arg HasOperatorPermissionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOperatorPermission, arg.Subject, arg.PermKey)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const merchantAllocateEntry = `-- name: MerchantAllocateEntry :one
 SELECT accounting.merchant_allocate_entry(
     $1::uuid,
