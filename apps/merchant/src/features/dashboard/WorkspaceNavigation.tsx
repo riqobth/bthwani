@@ -10,7 +10,7 @@ import {BrandSignature,FrostedNavigation} from '@bthwani/ui/brand-signature';
 import {navigationPreferenceKey,parseNavigationPreferences,togglePinnedSection,type NavigationPreferences} from './workspace-navigation-preferences';
 
 export const workspaceSections=[
- ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
+ ['overview','الرئيسية','home'],['orders','الطلبات','clipboard'],
  ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
  ['promotions','التسويق','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users'],['inquiries','المحادثات','message-circle'],['reviews','المراجعات','star'],['reservations','العروض والحجوزات','calendar']
 ] as const;

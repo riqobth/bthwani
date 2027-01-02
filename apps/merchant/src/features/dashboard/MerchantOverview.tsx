@@ -288,15 +288,30 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
        {[0,1,2].map(dot=><View key={dot} style={{width:slide===dot?18:6,height:6,borderRadius:3,backgroundColor:slide===dot?t.action:t.border}}/>)}
       </Row>
      </Stack>
-     <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
-      revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
-     <Row justifyContent="flex-start">
-      <Button compact variant="tonal" expanded={showDetails} onPress={()=>setShowDetails(v=>!v)}>
-       {showDetails?'إخفاء التفاصيل والإحصاءات':'المزيد: الإحصاءات وتفاصيل المتجر'}
-      </Button>
+     <Row gap="sm">
+      <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${pendingCount} طلبات بانتظار القبول`} disabled={busy} onPress={onPendingOrders}
+       style={({pressed})=>({flex:1,padding:spacing.md,borderRadius:radii.card,borderWidth:1,
+        borderColor:pendingCount>0?t.warning:t.border,backgroundColor:pressed?t.tint:t.surface,gap:spacing.xs,...elevation.card})}>
+       <Row alignItems="center" justifyContent="space-between">
+        <Body size="caption" color="muted">بانتظار القبول</Body>
+        <View style={{width:30,height:30,borderRadius:radii.control,backgroundColor:pendingCount>0?t.warningSurface:t.canvas,alignItems:'center',justifyContent:'center'}}>
+         <Feather name="clock" size={15} color={pendingCount>0?t.warning:t.muted}/>
+        </View>
+       </Row>
+       <Title color={pendingCount>0?'warning':'text'}>{summary?pendingCount:'—'}</Title>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`عرض ${readyCount} طلبات جاهزة للتسليم`} disabled={busy} onPress={onActiveOrders}
+       style={({pressed})=>({flex:1,padding:spacing.md,borderRadius:radii.card,borderWidth:1,
+        borderColor:readyCount>0?t.success:t.border,backgroundColor:pressed?t.tint:t.surface,gap:spacing.xs,...elevation.card})}>
+       <Row alignItems="center" justifyContent="space-between">
+        <Body size="caption" color="muted">جاهز للتسليم</Body>
+        <View style={{width:30,height:30,borderRadius:radii.control,backgroundColor:readyCount>0?t.successSurface:t.canvas,alignItems:'center',justifyContent:'center'}}>
+         <Feather name="check-circle" size={15} color={readyCount>0?t.success:t.muted}/>
+        </View>
+       </Row>
+       <Title color={readyCount>0?'success':'text'}>{summary?readyCount:'—'}</Title>
+      </Pressable>
      </Row>
-     {showDetails?<StorePerformance key={storeId} client={client} session={session} storeId={storeId} busy={busy} onOpenStock={openCatalog}
-      onOpenOrders={filter=>{if(filter==='all')onOrders();else if(filter==='active')onActiveOrders();else if(filter==='pending')onPendingOrders();else onPastOrders()}}/>:null}
     </Stack>;
    }
    return <>

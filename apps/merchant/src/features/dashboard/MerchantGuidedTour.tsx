@@ -7,7 +7,7 @@ import {useDesignTheme} from '@bthwani/ui/theme';
 import type {WorkspaceSection} from './WorkspaceNavigation';
 
 export const TOUR_STEPS:readonly {id:WorkspaceSection;title:string;description:string}[]=[
- {id:'overview',title:'نظرة عامة',description:'مسار الطلبات الحيّ، جاهزية المتجر، واختصاراتك اليومية.'},
+ {id:'overview',title:'الرئيسية',description:'مسار الطلبات الحيّ، جاهزية المتجر، وملخص يومك.'},
  {id:'orders',title:'الطلبات',description:'راجع الطلبات الواردة وجهّزها وتابع حالة التوصيل.'},
  {id:'catalog',title:'المنتجات والمخزون',description:'أضف عروضك، حدّث الأسعار والكميات، وتابع التنبيهات.'},
  {id:'promotions',title:'التسويق والعروض',description:'أنشئ كوبونات الخصم والحملات لزيادة مبيعات متجرك.'},
@@ -66,7 +66,7 @@ export function MerchantGuidedTour({
       </Pressable>)}
      </ScrollView>
      <Row gap="sm">
-      <Button flex={1} variant="primary" onPress={()=>{onNavigate('overview');onClose()}}>ابدأ من النظرة العامة</Button>
+      <Button flex={1} variant="primary" onPress={()=>{onNavigate('overview');onClose()}}>ابدأ من الرئيسية</Button>
       <Button variant="secondary" onPress={onClose}>لاحقًا</Button>
      </Row>
     </View>
