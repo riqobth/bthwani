@@ -79,7 +79,7 @@ function validPendingBannerPayload(value:{title:string;subtitle:string;ctaLabel:
 }
 
 export function BannersPanel({ client, session, onUnauthorized, onForbidden }: Props) {
-  const { handle: handleScopedError } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
+  const { handle: handleScopedError, capture } = useOperatorScopedAccess(client, session, onUnauthorized, onForbidden);
   const [createForm] = Form.useForm<BannerFormValues>();
   const [editForm] = Form.useForm<BannerFormValues>();
   const createRouteKind = Form.useWatch('routeKind', createForm);
@@ -102,13 +102,31 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const accountScope = client.context(session);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reset drafts when the authenticated account changes.
+  useEffect(() => {
+    setRows([]);
+    setSaving(false);
+    setEditing(null);
+    setImageBanner(null);
+    setScheduling(null);
+    setError('');
+    setNotice('');
+    unfinishedForms.current = {};
+    createForm.resetFields();
+    editForm.resetFields();
+  }, [accountScope, createForm, editForm]);
 
   const load = useCallback(async () => {
+    const current = capture();
     setLoading(true);
     setError('');
     try {
-      setRows(sortBanners(await client.operatorBanners(session)));
+      const banners = await client.operatorBanners(session);
+      if (current()) setRows(sortBanners(banners));
     } catch (e) {
+      if (!current()) return;
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
         setRows([]);
         handleScopedError(e);
@@ -117,9 +135,9 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       }
       setError('تعذّر تحميل لافتات الواجهة.');
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [client, session, handleScopedError]);
+  }, [client, session, handleScopedError, capture]);
 
   useEffect(() => {
     void load();
@@ -183,6 +201,18 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
   }
 
   async function onCreate(values: BannerFormValues) {
+    const current = capture();
+    const scope = client.context(session);
+    const storageKey = typeof scope === 'string' && /^[a-f0-9]{64}$/.test(scope)
+      ? `bthwani.content.banner.create.${scope}` : null;
+    let requestId: string | null = null;
+    const removeCheckpoint = async () => {
+      if (!storageKey || !requestId || !navigator.locks) return;
+      await navigator.locks.request(storageKey, () => {
+        const raw = localStorage.getItem(storageKey);
+        if (raw && JSON.parse(raw).requestId === requestId) localStorage.removeItem(storageKey);
+      });
+    };
     setSaving(true);
     setError('');
     setNotice('');
@@ -198,9 +228,10 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         sortOrder: values.sortOrder,
       };
       const fingerprint=JSON.stringify(body);
-      const storageKey='bthwani.content.banner.create.checkpoint';
       let checkpoint:{requestId:string;fingerprint:string;payload:typeof body}|null=null;
-      try{
+      if (!storageKey || !navigator.locks) throw new Error('Checkpoint unavailable');
+      await navigator.locks.request(storageKey, () => {
+       try{
         const raw=localStorage.getItem(storageKey);
         if(raw){
           const parsed=JSON.parse(raw) as {requestId?:unknown;fingerprint?:unknown;payload?:unknown};
@@ -211,20 +242,30 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
             }
           }
         }
-      }catch{}
-      if(checkpoint&&checkpoint.fingerprint!==fingerprint){
-        const destination=checkpoint.payload.destination;
-        setActivePlacement(checkpoint.payload.placement);
+       }catch{throw new Error('Invalid checkpoint');}
+       if(!checkpoint){
+         checkpoint={requestId:crypto.randomUUID(),fingerprint,payload:body};
+         localStorage.setItem(storageKey,JSON.stringify(checkpoint));
+       }
+      });
+      if (!current()) return;
+      // The lock callback assigns the checkpoint before this continuation.
+      const saved = checkpoint as {requestId:string;fingerprint:string;payload:typeof body} | null;
+      if (!saved) throw new Error('Checkpoint unavailable');
+      if(saved.fingerprint!==fingerprint){
+        const destination=saved.payload.destination;
+        setActivePlacement(saved.payload.placement);
         setFilterStatus('all');
-        createForm.setFieldsValue({...checkpoint.payload,routeKind:destination.kind,
+        createForm.setFieldsValue({...saved.payload,routeKind:destination.kind,
           storeId:destination.kind==='store'?destination.storeId:undefined,
           reservationTarget:destination.kind==='reservation_offer'?`${destination.storeId}:${destination.offerId}`:undefined});
         setError('أُعيدت بيانات إنشاء سابق غير مؤكد. أرسلها كما هي لإعادة المحاولة الآمنة قبل بدء إنشاء آخر.');
         return;
       }
-      if(!checkpoint){checkpoint={requestId:crypto.randomUUID(),fingerprint,payload:body};localStorage.setItem(storageKey,JSON.stringify(checkpoint));}
-      const created = await client.createOperatorBanner(session, {...body,requestId:checkpoint.requestId});
-      localStorage.removeItem(storageKey);
+      requestId = saved.requestId;
+      const created = await client.createOperatorBanner(session, {...body,requestId});
+      await removeCheckpoint();
+      if (!current()) return;
       setRows(prev => sortBanners([created, ...prev]));
       createForm.resetFields();
       createForm.setFieldsValue(bannerDefaults(values.placement));
@@ -232,16 +273,16 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       setNotice(`تم إنشاء اللافتة #${created.id}.`);
       if(created.status==='draft')setImageBanner(created);
     } catch (e) {
+      if (!current()) return;
       if (e instanceof ServiceError && (e.status === 401 || e.status === 403)) {
-        try{localStorage.removeItem('bthwani.content.banner.create.checkpoint')}catch{}
         handleScopedError(e);
         if (e.status === 403) setError('لا تتوفر صلاحية إنشاء اللافتات لهذا الحساب.');
         return;
       }
-      if(e instanceof ServiceError&&e.status<500){try{localStorage.removeItem('bthwani.content.banner.create.checkpoint')}catch{}}
+      if(e instanceof ServiceError&&[400,404,409].includes(e.status)){try{await removeCheckpoint()}catch{}}
       setError('تعذّر تأكيد الإنشاء. أُبقي طلب الإعادة آمنًا عند انقطاع الاتصال. راجع القائمة قبل إعادة المحاولة.');
     } finally {
-      setSaving(false);
+      if (current()) setSaving(false);
     }
   }
 
