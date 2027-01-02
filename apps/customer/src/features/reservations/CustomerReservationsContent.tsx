@@ -225,6 +225,7 @@ export function CustomerReservationsContent({
   const [notice, setNotice] = useState("");
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"offers" | "bookings">("offers");
+  const [detailTab, setDetailTab] = useState<"book" | "details">("book");
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
   const { width } = useWindowDimensions();
   const theme = useDesignTheme();
@@ -645,24 +646,75 @@ export function CustomerReservationsContent({
       ) : null}
 
       {selected ? (
-        <Card padding="lg" gap="md">
+        <Card padding="md" gap="md">
+          {(() => {
+            const palette = reservationCategoryPalette(selected.categoryName);
+            return (
+              <View
+                style={{
+                  borderRadius: radii.control,
+                  backgroundColor: palette.bg,
+                  padding: spacing.md,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: spacing.sm,
+                }}
+              >
+                <Row alignItems="center" gap="sm" flex={1}>
+                  <Feather name={reservationCategoryIcon(selected.categoryName)} size={28} color={palette.fg} accessible={false} />
+                  <Stack gap="xxs" flex={1}>
+                    <Text style={{ color: palette.fg, fontSize: 17, fontWeight: "800" }}>{selected.title}</Text>
+                    <Text style={{ color: palette.fg, fontSize: 13, opacity: 0.9 }}>
+                      {selected.storeName} · {selected.categoryName} · {selected.city}
+                    </Text>
+                  </Stack>
+                </Row>
+                <Badge tone="accent">
+                  {selected.mode === "date_range" ? "إقامة" : "موعد"}
+                </Badge>
+              </View>
+            );
+          })()}
           <Row alignItems="center" justifyContent="space-between" gap="sm">
-            <Stack gap="xxs" flex={1}>
-              <ItemTitle>{selected.title}</ItemTitle>
-              <Body color="muted">
-                {selected.storeName} · {selected.categoryName} · {selected.city}
-              </Body>
-            </Stack>
-            <Badge tone="accent">
-              {selected.mode === "date_range" ? "إقامة" : "موعد"}
-            </Badge>
+            <Body emphasis="strong" color="accent">{offerPrice(selected)}</Body>
+            <Badge tone="neutral">السعة {selected.capacity}</Badge>
           </Row>
-          {selected.description ? <Body>{selected.description}</Body> : null}
-          <Body emphasis="strong">{offerPrice(selected)}</Body>
-          <Stack background="tint" radius="card" padding="md" gap="xs">
-            <Body emphasis="strong">شروط العرض</Body>
-            <Body>{selected.terms}</Body>
-          </Stack>
+          <Row gap="xs">
+            <Button
+              flex={1}
+              compact
+              selected={detailTab === "book"}
+              variant={detailTab === "book" ? "tonal" : "secondary"}
+              onPress={() => setDetailTab("book")}
+            >
+              الحجز
+            </Button>
+            <Button
+              flex={1}
+              compact
+              selected={detailTab === "details"}
+              variant={detailTab === "details" ? "tonal" : "secondary"}
+              onPress={() => setDetailTab("details")}
+            >
+              التفاصيل والشروط
+            </Button>
+          </Row>
+          {detailTab === "details" ? (
+            <Stack gap="sm">
+              {selected.description ? (
+                <Stack background="tint" radius="card" padding="md" gap="xs">
+                  <Body emphasis="strong">وصف العرض</Body>
+                  <Body>{selected.description}</Body>
+                </Stack>
+              ) : null}
+              <Stack background="tint" radius="card" padding="md" gap="xs">
+                <Body emphasis="strong">شروط الحجز</Body>
+                <Body>{selected.terms}</Body>
+              </Stack>
+            </Stack>
+          ) : null}
+          {detailTab === "book" ? <>
           <Field
             label={
               selected.mode === "date_range" ? "تاريخ الوصول" : "تاريخ الموعد"
@@ -767,11 +819,14 @@ export function CustomerReservationsContent({
                 ? "إعادة المحاولة الآمنة"
                 : "إرسال طلب الحجز"}
           </Button>
+          </> : null}
           <Button
+            compact
             variant="secondary"
             disabled={busy || pendingCommand.current !== null}
             onPress={() => {
               setSelected(null);
+              setDetailTab("book");
               setError("");
               pendingCommand.current = null;
               setOfferOpened(false);
@@ -865,6 +920,29 @@ export function CustomerReservationsContent({
               ) : null}
             </> : categoryError ? <Body color="muted">تعذر تحميل التصنيفات. يمكنك متابعة البحث في جميع العروض.</Body> : null}
           </Stack>
+          {offers && offers.length > 0 && categoryId === null && !appliedSearch ? (
+            <Row
+              alignItems="center"
+              justifyContent="space-between"
+              gap="sm"
+              padding="md"
+              background="tint"
+              radius="card"
+              borderWidth={1}
+              borderColor="border"
+            >
+              <Row alignItems="center" gap="sm" flex={1}>
+                <Feather name="star" size={20} color={theme.accent} accessible={false} />
+                <Stack gap="xxs" flex={1}>
+                  <Body emphasis="strong">العروض والتخفيضات المتاحة</Body>
+                  <Body size="caption" color="muted">
+                    {`${offers.length} عروض جاهزة لطلب الحجز الفوري`}
+                  </Body>
+                </Stack>
+              </Row>
+              <Badge tone="accent">{String(offers.length)}</Badge>
+            </Row>
+          ) : null}
           {offers === null ? (
             <Body color="muted" role="status">جارٍ تحميل العروض…</Body>
           ) : offers.length === 0 ? (
