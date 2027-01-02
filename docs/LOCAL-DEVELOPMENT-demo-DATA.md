@@ -109,6 +109,13 @@ and group-assignment capabilities, and the site-publisher role, needed to
 exercise assisted shopping. These grants belong only to the disposable local
 market and do not define production staff access.
 
+The daily market publishes synthetic assisted-shopping entries for SHEIN,
+AliExpress, Amazon and Noon through the site publisher operation. Use HTTPS
+product links on the listed domain or its `www` host. These entries provide
+local examples for link validation and quote review. They grant no supplier
+agreement or permission to make real purchases. Replay preserves Operator
+changes, including deactivation and domain edits.
+
 Keep Store discovery, reservation discovery and Product categories distinct.
 Assign shopping categories to Stores selling products and booking categories
 to Stores offering reservations through their owning operations. A booking-only

@@ -62,6 +62,29 @@ def main():
             sql(delivery)
             sql(staff_policy)
             sql(market)
+            shopping_sites = (ROOT / "infra/dev/demo/shopping-sites.sql").read_text()
+            sql(shopping_sites)
+            if sql("""SELECT count(*)=4 FROM shopping.sites
+              WHERE active AND domain IN ('shein.com','aliexpress.com','amazon.com','noon.com');""") != "t":
+                raise AssertionError("Synthetic shopping sites missing")
+            sql(shopping_sites)
+            if sql("""SELECT count(*)=4 FROM shopping.site_revisions r
+              JOIN shopping.sites s ON s.id=r.site_id
+              WHERE s.domain IN ('shein.com','aliexpress.com','amazon.com','noon.com');""") != "t":
+                raise AssertionError("Synthetic shopping site replay changed revisions")
+            sql("BEGIN;" + """DO $$ DECLARE s shopping.sites; publisher uuid; result jsonb; BEGIN
+              SELECT provider_subject INTO STRICT publisher FROM identity.identity_links WHERE person_id=5;
+              SELECT * INTO STRICT s FROM shopping.sites WHERE domain='shein.com';
+              result:=shopping.save_site(publisher,s.id,NULL,s.revision,s.name,'shein-demo.example',false);
+              IF jsonb_typeof(result) IS DISTINCT FROM 'object' THEN
+                RAISE EXCEPTION 'Synthetic site edit failed';
+              END IF;
+            END $$;""" + shopping_sites + """DO $$ BEGIN
+              IF NOT EXISTS(SELECT FROM shopping.sites WHERE domain='shein-demo.example' AND NOT active)
+                OR EXISTS(SELECT FROM shopping.sites WHERE domain='shein.com') THEN
+                RAISE EXCEPTION 'Synthetic site replay overwrote Operator edits';
+              END IF;
+            END $$; ROLLBACK;""")
             if sql("""SELECT NOT EXISTS(SELECT FROM merchants.store_drafts
               WHERE request_id='00000000-0000-4000-8000-00000000d031');""") != "t":
                 raise AssertionError("Contact-only test Store leaked into the daily market")

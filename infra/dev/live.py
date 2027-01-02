@@ -634,6 +634,7 @@ def ensure_shared(selected_roles):
         execute_seed_sql(with_market_media_assets(market_sql, root))
         execute_seed_sql(Path("infra/dev/demo/loyalty-programs.sql").read_text())
     if market_enabled:
+        execute_seed_sql(Path("infra/dev/demo/shopping-sites.sql").read_text())
         banner_sql=Path("infra/dev/demo/discovery-offer-banners.sql").read_text()
         execute_seed_sql(with_market_media_assets(banner_sql, root))
         execute_seed_sql(Path("infra/dev/demo/prize-wheel.sql").read_text())
