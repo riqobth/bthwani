@@ -8,6 +8,7 @@ import {useDesignTheme} from '@bthwani/ui/theme';
 import {NavigationDirectory} from '@bthwani/ui/navigation-directory';
 import {BrandSignature,FrostedNavigation} from '@bthwani/ui/brand-signature';
 import {navigationPreferenceKey,parseNavigationPreferences,togglePinnedSection,type NavigationPreferences} from './workspace-navigation-preferences';
+import {MerchantGuidedTour} from './MerchantGuidedTour';
 
 export const workspaceSections=[
  ['overview','الرئيسية','home'],['orders','الطلبات','clipboard'],
@@ -27,6 +28,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  const [quickAdd,setQuickAdd]=useState(false);
+ const [tourOpen,setTourOpen]=useState(false);
  const [navQuery,setNavQuery]=useState('');
  const [preferences,setPreferences]=useState(()=>readPreferences(personId));
  const [storageFailed,setStorageFailed]=useState(false);
@@ -57,12 +59,25 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const visibleSections=workspaceSections.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['catalog','captains'].includes(id)));
  const secondaryActive=visibleSections.slice(3).some(([id])=>id===section);
+ const sectionSubtitles:Partial<Record<WorkspaceSection,string>>={
+  inquiries:'رسائل العملاء والطلبات',
+  reviews:'تقييمات المتجر والردود',
+  store:'البيانات، الساعات، والمظهر',
+  promotions:'الكوبونات والحملات والولاء',
+  reservations:'العروض وحجوزات العملاء',
+  finance:'المحفظة والاتفاقيات والتسويات',
+  staff:'الدعوات والصلاحيات والسجل',
+  captains:'ربط وإدارة كباتن المتجر',
+ };
  const groups=[
   {label:'التواصل',items:[workspaceSections[8],workspaceSections[9]]},
   {label:'إدارة المتجر',items:[workspaceSections[3],workspaceSections[4],workspaceSections[10]]},
   {label:'المالية',items:[workspaceSections[5]]},
   {label:'الفريق والكباتن',items:[workspaceSections[6],workspaceSections[7]]},
- ].map(group=>({...group,items:group.items.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['catalog','captains'].includes(id)))})).filter(group=>group.items.length>0);
+ ].map(group=>({...group,items:group.items.filter(([id])=>(id!=='reservations'||reservationEligible)&&(shoppingEnabled||!['catalog','captains'].includes(id))).map(([id,label,icon])=>{
+  const sub=sectionSubtitles[id];
+  return sub?([id,label,icon,sub] as const):([id,label,icon] as const);
+ })})).filter(group=>group.items.length>0);
  const pendingLabel=(count:number)=>count>99?'99+':String(count);
  const sectionCount=(id:WorkspaceSection)=>id==='orders'?pendingOrderCount:id==='reservations'?pendingReservationCount:0;
  const countPill=(id:WorkspaceSection,mobile:boolean,collapsed=false)=>{
@@ -163,7 +178,14 @@ export function WorkspaceNavigation({section,onChange,wide,disabled,personId,pen
  ];
  return <View style={{marginHorizontal:spacing.md,marginVertical:spacing.sm}}>
   <NavigationDirectory visible={more} groups={groups} current={section} disabled={disabled}
+   footerAction={{
+    label:'الجولة التعريفية والمساعدة',
+    description:'تعرّف على شاشات مساحة التاجر وانتقل إليها مباشرةً',
+    icon:'compass',
+    onPress:()=>{setMore(false);setTourOpen(true)},
+   }}
    onClose={()=>setMore(false)} onSelect={id=>{onChange(id);setMore(false)}}/>
+  <MerchantGuidedTour visible={tourOpen} onClose={()=>setTourOpen(false)} onNavigate={id=>onChange(id)}/>
   <Modal visible={quickAdd} transparent animationType="slide" statusBarTranslucent={false} onRequestClose={()=>setQuickAdd(false)}>
    <SafeAreaProvider>
     <SafeAreaView edges={['bottom','left','right']} style={{flex:1,justifyContent:'flex-end',backgroundColor:t.overlay}}>

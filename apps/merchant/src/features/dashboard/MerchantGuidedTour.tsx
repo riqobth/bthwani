@@ -4,9 +4,8 @@ import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {elevation,radii,spacing} from '@bthwani/design-system';
 import {Body,Button,Row,SectionTitle,Stack} from '@bthwani/ui/components';
 import {useDesignTheme} from '@bthwani/ui/theme';
-import type {WorkspaceSection} from './WorkspaceNavigation';
 
-export const TOUR_STEPS:readonly {id:WorkspaceSection;title:string;description:string}[]=[
+export const TOUR_STEPS=[
  {id:'overview',title:'الرئيسية',description:'مسار الطلبات الحيّ، جاهزية المتجر، وملخص يومك.'},
  {id:'orders',title:'الطلبات',description:'راجع الطلبات الواردة وجهّزها وتابع حالة التوصيل.'},
  {id:'catalog',title:'المنتجات والمخزون',description:'أضف عروضك، حدّث الأسعار والكميات، وتابع التنبيهات.'},
@@ -14,7 +13,9 @@ export const TOUR_STEPS:readonly {id:WorkspaceSection;title:string;description:s
  {id:'store',title:'إعدادات ومظهر المتجر',description:'بيانات المتجر، ساعات العمل، التوصيل، وتخصيص الواجهة.'},
  {id:'finance',title:'الاتفاقيات والمالية',description:'أرصدة المحفظة حسب العملة واتفاقيات المتجر والتسويات.'},
  {id:'staff',title:'الموظفون والصلاحيات',description:'ادعُ فريقك وخصص صلاحيات لوحة المتجر بوضوح.'},
-];
+] as const;
+
+export type TourSection=typeof TOUR_STEPS[number]['id'];
 
 export function MerchantGuidedTour({
  visible,
@@ -23,7 +24,7 @@ export function MerchantGuidedTour({
 }:{
  visible:boolean;
  onClose:()=>void;
- onNavigate:(section:WorkspaceSection)=>void;
+ onNavigate:(section:TourSection)=>void;
 }){
  const t=useDesignTheme();
  if(!visible)return null;

@@ -14,13 +14,13 @@ import { AccountMenuRow } from "../components/AccountMenuRow";
 import { Body, Button, Field, Row, SectionTitle, Stack } from "../components/primitives";
 import { useDesignTheme } from "../theme/provider";
 
+export type NavigationDirectoryItem<T extends string> =
+  | readonly [T, string, ComponentProps<typeof Feather>["name"]]
+  | readonly [T, string, ComponentProps<typeof Feather>["name"], string];
+
 export type NavigationDirectoryGroup<T extends string> = {
   label: string;
-  items: readonly (readonly [
-    T,
-    string,
-    ComponentProps<typeof Feather>["name"],
-  ])[];
+  items: readonly NavigationDirectoryItem<T>[];
 };
 
 export function NavigationDirectory<T extends string>({
@@ -30,6 +30,7 @@ export function NavigationDirectory<T extends string>({
   disabled = false,
   title = "المزيد",
   currentLabel,
+  footerAction,
   onClose,
   onSelect,
 }: {
@@ -39,6 +40,12 @@ export function NavigationDirectory<T extends string>({
   disabled?: boolean;
   title?: string;
   currentLabel?: string;
+  footerAction?: {
+    label: string;
+    description?: string;
+    icon: ComponentProps<typeof Feather>["name"];
+    onPress: () => void;
+  };
   onClose: () => void;
   onSelect: (id: T) => void;
 }) {
@@ -111,7 +118,7 @@ export function NavigationDirectory<T extends string>({
               (_, rowIndex) => allItems.slice(rowIndex * 2, rowIndex * 2 + 2),
             ).map((row) => (
               <Row key={row.map(([id]) => id).join("-")} gap="sm">
-                {row.map(([id, label, icon]) => (
+                {row.map(([id, label, icon, subtitle]) => (
                   <Pressable
                     key={id}
                     accessibilityRole="button"
@@ -124,7 +131,7 @@ export function NavigationDirectory<T extends string>({
                     }}
                     style={({ pressed }) => ({
                       flex: 1,
-                      minHeight: 84,
+                      minHeight: subtitle ? 98 : 84,
                       padding: spacing.sm,
                       borderRadius: radii.card,
                       borderWidth: 1,
@@ -133,7 +140,7 @@ export function NavigationDirectory<T extends string>({
                         id === current || pressed ? theme.tint : theme.surface,
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: spacing.xs,
+                      gap: spacing.xxs,
                     })}
                   >
                     <View
@@ -161,9 +168,13 @@ export function NavigationDirectory<T extends string>({
                     >
                       {label}
                     </Body>
+                    {subtitle ? (
+                      <Body size="caption" align="center" color="muted">
+                        {subtitle}
+                      </Body>
+                    ) : null}
                   </Pressable>
                 ))}
-                {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
               </Row>
             ))}
           </Stack>
@@ -195,6 +206,51 @@ export function NavigationDirectory<T extends string>({
           </Body>
         ) : null}
       </ScrollView>
+      {footerAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={footerAction.label}
+          disabled={disabled}
+          onPress={() => {
+            setQuery("");
+            footerAction.onPress();
+          }}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.sm,
+            padding: spacing.md,
+            borderRadius: radii.card,
+            borderWidth: 1,
+            borderColor: theme.border,
+            backgroundColor: pressed ? theme.tint : theme.surface,
+          })}
+        >
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: radii.pill,
+              backgroundColor: theme.tint,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Feather name={footerAction.icon} size={17} color={theme.accent} />
+          </View>
+          <Stack flex={1} gap="xxs">
+            <Body size="caption" emphasis="strong">
+              {footerAction.label}
+            </Body>
+            {footerAction.description ? (
+              <Body size="caption" color="muted">
+                {footerAction.description}
+              </Body>
+            ) : null}
+          </Stack>
+          <Feather name="chevron-left" size={16} color={theme.muted} />
+        </Pressable>
+      ) : null}
       <Button
         variant="secondary"
         onPress={() => {
