@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ServiceError,
   type Session,
@@ -20,6 +20,7 @@ import {
 } from "@bthwani/ui/components";
 import { employeeEditRequest, type EmployeeEditFields } from "./employee-edit";
 import { merchantRequestId as commandId } from "../../commands/request-id";
+import { employeeCreateSlot, type PendingEmployeeCreate } from "./employee-command";
 
 const STATUS_LABELS: Record<WorkforceEmploymentStatus, string> = {
   active: "على رأس العمل",
@@ -51,6 +52,25 @@ export function StoreEmployeesPanel({
   const [editFields, setEditFields] = useState<EmployeeEditFields | null>(null);
   const [editConflict, setEditConflict] = useState(false);
   const editAttempt = useRef<{ signature: string; commandId: string } | null>(null);
+  const scope = client.context(session);
+  const createSlot = useMemo(() => employeeCreateSlot(scope, storeId), [scope, storeId]);
+  const [pendingCreate, setPendingCreate] = useState<PendingEmployeeCreate | "unavailable" | null>(null);
+  const [reviewPending, setReviewPending] = useState(false);
+  const createGeneration = useRef(0);
+
+  useEffect(() => {
+    ++createGeneration.current;
+    setPendingCreate(createSlot ? createSlot.read() : "unavailable");
+    setReviewPending(false);
+    setBusy(false);
+    setSelected(null);
+    setEditFields(null);
+    setFullName("");
+    setJobTitle("");
+    setDepartment("");
+    setPhone("");
+    return () => { ++createGeneration.current; };
+  }, [createSlot]);
 
   const [fullName, setFullName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
@@ -87,16 +107,20 @@ export function StoreEmployeesPanel({
     if (active) void load();
   }, [active, load]);
 
-  const createEmployee = async () => {
-    if (!fullName.trim() || !jobTitle.trim() || !startDate.trim()) {
+  const createEmployee = async (retry?: PendingEmployeeCreate) => {
+    if (!createSlot || !scope) return;
+    const saved = createSlot.read();
+    if (retry ? !saved || saved === "unavailable" || saved.body.commandId !== retry.body.commandId : saved !== null) return;
+    if (!retry && (!fullName.trim() || !jobTitle.trim() || !startDate.trim())) {
       setError("أكمل الاسم والمسمى الوظيفي وتاريخ البدء.");
       return;
     }
     setBusy(true);
     setError(null);
     setMessage(null);
+    const generation = createGeneration.current;
     try {
-      const saved = await client.createStoreEmployee(session, storeId, {
+      const pending: PendingEmployeeCreate = retry ?? { scope, storeId, body: {
         commandId: commandId(),
         fullName: fullName.trim(),
         jobTitle: jobTitle.trim(),
@@ -106,22 +130,30 @@ export function StoreEmployeesPanel({
         startDate: startDate.trim(),
         notes: "",
         documents: [],
-      });
+      }};
+      if (!retry && !createSlot.write(pending)) throw new Error("checkpoint unavailable");
+      setPendingCreate(pending);
+      const result = await client.createStoreEmployee(session, storeId, pending.body);
+      createSlot.remove(pending.body.commandId);
+      if (generation !== createGeneration.current) return;
+      setPendingCreate(createSlot.read());
+      setReviewPending(false);
       setFullName("");
       setJobTitle("");
       setDepartment("");
       setPhone("");
-      setSelected(saved);
+      setSelected(result);
       setMessage("تم حفظ سجل الموظف دون إنشاء حساب دخول أو منح صلاحيات.");
       await load();
     } catch (err) {
+      if (generation !== createGeneration.current) return;
       if (err instanceof ServiceError && err.status === 409) {
         setError("تعارض في البيانات. حدّث القائمة وحاول مجددًا.");
       } else {
-        setError("تعذر إضافة سجل الموظف.");
+        setError("تعذر تأكيد الإضافة. أعد المحاولة المعلقة للتحقق من النتيجة.");
       }
     } finally {
-      setBusy(false);
+      if (generation === createGeneration.current) setBusy(false);
     }
   };
 
@@ -245,6 +277,25 @@ export function StoreEmployeesPanel({
       </Banner>
       {error ? <Banner tone="danger" role="alert">{error}</Banner> : null}
       {message ? <Banner tone="success" role="status">{message}</Banner> : null}
+      {pendingCreate === "unavailable" ? <Banner tone="danger">تعذر قراءة محاولة الإضافة المحفوظة.</Banner> : null}
+      {pendingCreate && pendingCreate !== "unavailable" ? (
+        <Card>
+          <Stack gap="sm">
+            <Body>إضافة غير مؤكدة للموظف {pendingCreate.body.fullName}. أعد المحاولة بالبيانات نفسها للتحقق.</Body>
+            <Button disabled={disabled || busy} onPress={() => void createEmployee(pendingCreate)}>إعادة المحاولة</Button>
+            {reviewPending ? (
+              <>
+                <Body>راجع سجل الموظفين أولًا. قد تكون الإضافة قد نجحت بالفعل.</Body>
+                <Button variant="secondary" disabled={busy} onPress={() => {
+                  createSlot?.remove(pendingCreate.body.commandId);
+                  setPendingCreate(createSlot?.read() ?? null);
+                  setReviewPending(false);
+                }}>راجعت السجل، أغلق المحاولة</Button>
+              </>
+            ) : <Button variant="secondary" disabled={busy} onPress={() => setReviewPending(true)}>مراجعة وإغلاق</Button>}
+          </Stack>
+        </Card>
+      ) : null}
 
       <Card>
         <Stack gap="sm">
@@ -254,7 +305,7 @@ export function StoreEmployeesPanel({
           <Field label="القسم (اختياري)" value={department} onChangeText={setDepartment} />
           <Field label="الهاتف (اختياري +967...)" value={phone} onChangeText={setPhone} />
           <Field label="تاريخ البدء (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} />
-          <Button disabled={disabled || busy || !!editFields} onPress={() => void createEmployee()}>
+          <Button disabled={disabled || busy || !!editFields || !!pendingCreate || !createSlot} onPress={() => void createEmployee()}>
             {busy ? "جارٍ الحفظ..." : "حفظ سجل الموظف"}
           </Button>
         </Stack>
