@@ -3,8 +3,8 @@
 -- and optional structured venue terms: amenities, bookingDepositMinor,
 -- securityDepositMinor, securityDepositNote, weekendSurchargeMinor.
 
-CREATE OR REPLACE FUNCTION reservations.create_offer(subject uuid, target_store bigint, command uuid, body jsonb)
- RETURNS jsonb
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION reservations.create_offer(subject uuid, target_store bigint, command uuid, body jsonb) RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -166,6 +166,9 @@ EXCEPTION WHEN numeric_value_out_of_range OR invalid_text_representation THEN
     RETURN '400'::jsonb;
 END;
 $function$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.create_offer(subject uuid, target_store bigint, command uuid, body jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.create_offer(subject uuid, target_store bigint, command uuid, body jsonb) TO scope_runtime;
 
 -- +goose Down
 SELECT 1;

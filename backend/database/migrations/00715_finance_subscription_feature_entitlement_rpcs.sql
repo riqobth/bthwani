@@ -80,18 +80,7 @@ REVOKE ALL ON FUNCTION finance.list_subscription_feature_entitlements(subject uu
 GRANT ALL ON FUNCTION finance.list_subscription_feature_entitlements(subject uuid, p_subscription_id bigint) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.upsert_subscription_feature_entitlement(
-    subject uuid,
-    p_subscription_id bigint,
-    p_feature_code text,
-    p_kind text,
-    p_available boolean,
-    p_free_quota bigint DEFAULT NULL,
-    p_used_count bigint DEFAULT 0,
-    p_overage_rate_bps integer DEFAULT NULL,
-    p_overage_unit_minor bigint DEFAULT NULL,
-    p_overage_currency text DEFAULT NULL
-) RETURNS jsonb
+CREATE FUNCTION finance.upsert_subscription_feature_entitlement(subject uuid, p_subscription_id bigint, p_feature_code text, p_kind text, p_available boolean, p_free_quota bigint DEFAULT NULL, p_used_count bigint DEFAULT 0, p_overage_rate_bps integer DEFAULT NULL, p_overage_unit_minor bigint DEFAULT NULL, p_overage_currency text DEFAULT NULL) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -191,14 +180,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.upsert_subscription_feature_entitlement(
-    subject uuid, p_subscription_id bigint, p_feature_code text, p_kind text, p_available boolean,
-    p_free_quota bigint, p_used_count bigint, p_overage_rate_bps integer, p_overage_unit_minor bigint, p_overage_currency text
-) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.upsert_subscription_feature_entitlement(
-    subject uuid, p_subscription_id bigint, p_feature_code text, p_kind text, p_available boolean,
-    p_free_quota bigint, p_used_count bigint, p_overage_rate_bps integer, p_overage_unit_minor bigint, p_overage_currency text
-) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.upsert_subscription_feature_entitlement(subject uuid, p_subscription_id bigint, p_feature_code text, p_kind text, p_available boolean, p_free_quota bigint, p_used_count bigint, p_overage_rate_bps integer, p_overage_unit_minor bigint, p_overage_currency text) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.upsert_subscription_feature_entitlement(subject uuid, p_subscription_id bigint, p_feature_code text, p_kind text, p_available boolean, p_free_quota bigint, p_used_count bigint, p_overage_rate_bps integer, p_overage_unit_minor bigint, p_overage_currency text) TO scope_runtime;
 
 -- +goose Down
 DROP FUNCTION IF EXISTS finance.upsert_subscription_feature_entitlement(

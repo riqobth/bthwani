@@ -8,11 +8,7 @@
 --   * active subscription check (active OR within active grace_period).
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.consume_subscription_feature_entitlement(
-    p_store_id bigint,
-    p_feature_code text,
-    p_delta bigint DEFAULT 1
-) RETURNS jsonb
+CREATE FUNCTION finance.consume_subscription_feature_entitlement(p_store_id bigint, p_feature_code text, p_delta bigint DEFAULT 1) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog'
     AS $$
@@ -103,8 +99,8 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.consume_subscription_feature_entitlement(bigint, text, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION finance.consume_subscription_feature_entitlement(bigint, text, bigint) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.consume_subscription_feature_entitlement(p_store_id bigint, p_feature_code text, p_delta bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.consume_subscription_feature_entitlement(p_store_id bigint, p_feature_code text, p_delta bigint) TO scope_runtime;
 
 -- +goose Down
 DROP FUNCTION IF EXISTS finance.consume_subscription_feature_entitlement(bigint, text, bigint);

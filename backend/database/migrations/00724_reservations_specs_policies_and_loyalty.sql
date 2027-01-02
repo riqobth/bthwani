@@ -16,8 +16,7 @@ ALTER TABLE reservations.offer_packages
     ADD COLUMN loyalty_points numeric(8,2) CHECK (loyalty_points IS NULL OR (loyalty_points >= 0 AND loyalty_points <= 100000));
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint)
- RETURNS jsonb
+CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint) RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -84,6 +83,8 @@ AS $function$
       AND (c.parent_id IS NULL OR parent.active);
 $function$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) TO scope_runtime;
 
 -- +goose Down
 ALTER TABLE reservations.offer_packages DROP COLUMN IF EXISTS loyalty_points;

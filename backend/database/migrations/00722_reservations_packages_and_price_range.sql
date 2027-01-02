@@ -20,8 +20,7 @@ CREATE TABLE reservations.offer_packages (
 CREATE INDEX offer_packages_offer_idx ON reservations.offer_packages (offer_id, sort_order, id) WHERE active = true;
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION reservations.public_offer_page(after_id bigint, filter_category bigint, filter_city text, filter_mode text, filter_currency text, filter_query text)
- RETURNS jsonb
+CREATE OR REPLACE FUNCTION reservations.public_offer_page(after_id bigint, filter_category bigint, filter_city text, filter_mode text, filter_currency text, filter_query text) RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -102,10 +101,11 @@ BEGIN
 END;
 $function$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.public_offer_page(after_id bigint, filter_category bigint, filter_city text, filter_mode text, filter_currency text, filter_query text) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.public_offer_page(after_id bigint, filter_category bigint, filter_city text, filter_mode text, filter_currency text, filter_query text) TO scope_runtime;
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint)
- RETURNS jsonb
+CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint) RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -164,6 +164,8 @@ AS $function$
       AND (c.parent_id IS NULL OR parent.active);
 $function$;
 -- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) TO scope_runtime;
 
 -- +goose Down
 DROP TABLE IF EXISTS reservations.offer_packages;

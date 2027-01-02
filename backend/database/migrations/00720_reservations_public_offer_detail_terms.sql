@@ -2,8 +2,8 @@
 -- Expose structured Yemeni venue terms (amenities, booking deposit, property security deposit,
 -- weekend surcharge) from reservations.public_offer_detail.
 
-CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint)
- RETURNS jsonb
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint) RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -42,10 +42,13 @@ AS $function$
       AND reservations.store_is_eligible(o.store_id)
       AND (c.parent_id IS NULL OR parent.active);
 $function$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) TO scope_runtime;
 
 -- +goose Down
-CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint)
- RETURNS jsonb
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION reservations.public_offer_detail(target_offer bigint) RETURNS jsonb
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog'
@@ -61,3 +64,6 @@ AS $function$
     WHERE o.id=target_offer AND o.state='published' AND reservations.store_is_eligible(o.store_id)
       AND (c.parent_id IS NULL OR parent.active);
 $function$;
+-- +goose StatementEnd
+REVOKE ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) FROM PUBLIC;
+GRANT ALL ON FUNCTION reservations.public_offer_detail(target_offer bigint) TO scope_runtime;
