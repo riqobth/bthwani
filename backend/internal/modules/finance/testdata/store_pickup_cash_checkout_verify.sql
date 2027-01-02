@@ -2,7 +2,7 @@
 BEGIN;
 DO $$
 DECLARE shop bigint; item bigint; owner uuid; customer uuid; version uuid:=gen_random_uuid();
- ord bigint; rev bigint;
+ ord bigint; rev bigint; merchant bigint; fee bigint; avail bigint; expense bigint; entry bigint; rem bigint; key uuid:=gen_random_uuid();
 BEGIN
  SELECT store_id INTO STRICT shop FROM merchants.store_drafts WHERE original_name='سوق الحي التجريبي';
  SELECT id INTO STRICT item FROM catalog.store_items WHERE store_id=shop ORDER BY id LIMIT 1;
@@ -27,6 +27,25 @@ BEGIN
  rev:=commerce.transition_store_order(owner,shop,ord,rev,'complete');
  IF rev<=0 OR NOT EXISTS(SELECT FROM finance.store_pickup_cash_receipts WHERE order_id=ord)
  THEN RAISE EXCEPTION 'Completion failed'; END IF;
+ SELECT merchant_id,commission_minor INTO STRICT merchant,fee FROM finance.store_pickup_cash_receipts WHERE order_id=ord;
+ IF fee>0 THEN
+  avail:=finance.ensure_account('merchant',merchant,'available','YER');
+  expense:=finance.ensure_account('platform',0,'expense','YER');
+  entry:=finance.next_entry('synthetic_pickup_funding:'||ord,'topup',merchant,'YER',fee);
+  INSERT INTO finance.postings(entry_id,account_id,amount_minor) VALUES(entry,expense,-fee),(entry,avail,fee);
+  UPDATE finance.accounts SET balance_minor=balance_minor-fee WHERE id=expense;
+  UPDATE finance.accounts SET balance_minor=balance_minor+fee WHERE id=avail;
+  IF finance.remit_pickup_commission(gen_random_uuid(),merchant,'YER',fee,key)<>0
+   THEN RAISE EXCEPTION 'Unauthorized remittance'; END IF;
+  IF finance.remit_pickup_commission(owner,merchant,'YER',fee+1,key)<>-1
+   THEN RAISE EXCEPTION 'Overpayment accepted'; END IF;
+  rem:=finance.remit_pickup_commission(owner,merchant,'YER',fee,key);
+  IF rem<=0 OR finance.remit_pickup_commission(owner,merchant,'YER',fee,key)<>rem
+   OR finance.remit_pickup_commission(owner,merchant,'YER',fee+1,key)<>-1
+   THEN RAISE EXCEPTION 'Remittance replay failed'; END IF;
+  IF (SELECT sum(amount_minor::numeric) FROM finance.postings WHERE entry_id=rem)<>0
+   THEN RAISE EXCEPTION 'Unbalanced remittance'; END IF;
+ END IF;
  IF NOT EXISTS(SELECT FROM commerce.customer_orders WHERE id=ord AND payment_status='cash_collected')
  THEN RAISE EXCEPTION 'Customer collection readback failed'; END IF;
 END $$;
