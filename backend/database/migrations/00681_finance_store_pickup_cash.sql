@@ -24,8 +24,8 @@ CREATE TABLE finance.store_pickup_cash_receipts (
 );
 
 -- +goose StatementBegin
-CREATE FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid)
- RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+CREATE FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) RETURNS bigint
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 DECLARE actor bigint; merchant bigint; o commerce.orders%ROWTYPE; receipt finance.store_pickup_cash_receipts%ROWTYPE;
  fee bigint; clearing bigint; revenue bigint; entry bigint;
 BEGIN
@@ -67,5 +67,5 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-REVOKE ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid,target_store bigint,target_order bigint,request_key uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid,target_store bigint,target_order bigint,request_key uuid) TO scope_runtime;
+REVOKE ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION finance.record_store_pickup_cash(subject uuid, target_store bigint, target_order bigint, request_key uuid) TO scope_runtime;
