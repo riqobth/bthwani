@@ -26,6 +26,10 @@ import {
   Typography,
 } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AccountingCommandPending, browserAccountingPorts, clearAccountingCommand,
+  pendingAccountingCommands, runAccountingCommand,
+} from "./accounting-command";
 
 const ENTRY_LABELS: Record<AccountingEntryKind, string> = {
   sale_invoice: "فاتورة مبيعات",
@@ -77,6 +81,33 @@ export function CompanyAccountingPanel({
   const [allocOpen, setAllocOpen] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<AccountingEntry | null>(null);
   const [saving, setSaving] = useState(false);
+  const [commandRevision, setCommandRevision] = useState(0);
+  const scope = client.context(session);
+  const pendingCommands = (() => {
+    void commandRevision;
+    if (typeof scope !== "string") return [];
+    try { return pendingAccountingCommands(scope, localStorage); } catch { return []; }
+  })();
+
+  useEffect(() => {
+    const changed = () => setCommandRevision(n => n + 1);
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+
+  const execute = async <T,>(operation: string, payload: unknown, send: (id: string) => Promise<T>) => {
+    if (typeof scope !== "string") throw new Error("تعذر التحقق من حساب المشغل.");
+    try {
+      const request = runAccountingCommand(scope, operation, payload, send, browserAccountingPorts());
+      setCommandRevision(n => n + 1);
+      return await request;
+    } catch (err) {
+      if (err instanceof AccountingCommandPending) Modal.warning({ title: "محاولة مالية معلقة", content: err.message });
+      throw err;
+    } finally {
+      setCommandRevision(n => n + 1);
+    }
+  };
   const readVersion = useRef(0);
   const allocationVersion = useRef(0);
 
@@ -184,8 +215,7 @@ export function CompanyAccountingPanel({
       const v = await entryForm.validateFields();
       setSaving(true);
       setError(null);
-      await client.postCompanyAccountingEntry(session, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         entryKind: v.entryKind,
         direction: v.direction,
         partyId: v.partyId || undefined,
@@ -196,7 +226,8 @@ export function CompanyAccountingPanel({
         currency,
         description: v.description || "",
         referenceCode: v.referenceCode || "",
-      });
+      };
+      await execute("entry", payload, commandId => client.postCompanyAccountingEntry(session, { ...payload, commandId }));
       setEntryOpen(false);
       entryForm.resetFields();
       await load();
@@ -212,14 +243,14 @@ export function CompanyAccountingPanel({
     try {
       const v = await partyForm.validateFields();
       setSaving(true);
-      await client.createCompanyAccountingParty(session, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         currency,
         kind: v.kind,
         name: v.name.trim(),
         phone: v.phone?.trim() || "",
         notes: v.notes || "",
-      });
+      };
+      await execute("party", payload, commandId => client.createCompanyAccountingParty(session, { ...payload, commandId }));
       setPartyOpen(false);
       partyForm.resetFields();
       await load();
@@ -235,14 +266,14 @@ export function CompanyAccountingPanel({
     try {
       const v = await cashboxForm.validateFields();
       setSaving(true);
-      await client.createCompanyAccountingCashbox(session, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         name: v.name.trim(),
         kind: v.kind,
         currency,
         openingBalanceMinor: Number(v.openingBalanceMinor || 0),
         openingBalanceKnown: Boolean(v.openingBalanceKnown),
-      });
+      };
+      await execute("cashbox", payload, commandId => client.createCompanyAccountingCashbox(session, { ...payload, commandId }));
       setCashboxOpen(false);
       cashboxForm.resetFields();
       await load();
@@ -257,11 +288,11 @@ export function CompanyAccountingPanel({
   const reverseEntry = async (entry: AccountingEntry) => {
     setError(null);
     try {
-      await client.reverseCompanyAccountingEntry(session, entry.id, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         currency,
         reason: "تصحيح يدوي مرتبط",
-      });
+      };
+      await execute(`reverse_${entry.id}`, payload, commandId => client.reverseCompanyAccountingEntry(session, entry.id, { ...payload, commandId }));
       await load();
     } catch (err) {
       handleFailure(err, "تعذر عكس القيد — تأكد من عدم وجود تخصيصات نشطة.");
@@ -272,14 +303,14 @@ export function CompanyAccountingPanel({
     try {
       const v = await allocForm.validateFields();
       setSaving(true);
-      await client.allocateCompanyAccountingEntry(session, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         currency,
         invoiceEntryId: Number(v.invoiceEntryId),
         paymentEntryId: Number(v.paymentEntryId),
         amountMinor: Number(v.amountMinor),
         note: v.note || "",
-      });
+      };
+      await execute("allocate", payload, commandId => client.allocateCompanyAccountingEntry(session, { ...payload, commandId }));
       setAllocOpen(false);
       allocForm.resetFields();
       await load();
@@ -294,11 +325,11 @@ export function CompanyAccountingPanel({
   const releaseAllocation = async (id: number) => {
     setError(null);
     try {
-      await client.releaseCompanyAccountingAllocation(session, id, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         currency,
         reason: "إعادة تخصيص",
-      });
+      };
+      await execute(`release_${id}`, payload, commandId => client.releaseCompanyAccountingAllocation(session, id, { ...payload, commandId }));
       await load();
     } catch (err) {
       handleFailure(err, "تعذر فك التخصيص.");
@@ -310,13 +341,13 @@ export function CompanyAccountingPanel({
     try {
       const v = await receiptForm.validateFields();
       setSaving(true);
-      await client.linkCompanyAccountingReceipt(session, receiptTarget.id, {
-        commandId: crypto.randomUUID(),
+      const payload = {
         currency,
         inventoryReceiptRef: v.inventoryReceiptRef.trim(),
         receivedNote: v.receivedNote || "",
         linkedAmountMinor: v.linkedAmountMinor ? Number(v.linkedAmountMinor) : undefined,
-      });
+      };
+      await execute(`receipt_${receiptTarget.id}`, payload, commandId => client.linkCompanyAccountingReceipt(session, receiptTarget.id, { ...payload, commandId }));
       setReceiptTarget(null);
       receiptForm.resetFields();
       await load();
@@ -332,6 +363,30 @@ export function CompanyAccountingPanel({
 
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+      {pendingCommands.map((command) => (
+        <Alert
+          key={command.key}
+          type="warning"
+          showIcon
+          message={`محاولة مالية غير مؤكدة · ${command.operation}`}
+          description="أعد إرسال البيانات نفسها لاستعادة نتيجة المحاولة. راجع السجل قبل إغلاقها يدويًا."
+          action={
+            <Button size="small" onClick={() => Modal.confirm({
+              title: "إغلاق المحاولة بعد مراجعة السجل؟",
+              content: "قد يكون القيد قد سُجل بالفعل. تأكد من النتيجة في السجل قبل السماح بمحاولة جديدة.",
+              okText: "راجعت السجل، أغلق المحاولة",
+              cancelText: "إلغاء",
+              onOk: async () => {
+                const ports = browserAccountingPorts();
+                await clearAccountingCommand(command.key, command.id, ports.storage, ports.lock);
+                setCommandRevision(n => n + 1);
+              },
+            })}>
+              مراجعة وإغلاق
+            </Button>
+          }
+        />
+      ))}
       <Alert
         type="info"
         showIcon
