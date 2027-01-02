@@ -449,6 +449,19 @@ Do not leave obsolete paths active. A necessary compatibility path must have
 an owner, a demonstrated need and a removal condition. Preserve independent
 domain rules and valid data. Never discard others' work or protected data.
 Local development and test data may be reset as needed.
+
+For a proven structural catastrophe, including conflicting sources of truth or
+structural failure of security, financial or data integrity guarantees, replacement
+of the affected responsibility at its canonical owner is mandatory. Stop dependent
+work until the replacement restores the required invariants. Patching, bypasses
+and additional layers that retain the root cause are prohibited. Remove the
+superseded implementation once the replacement, data transition, consumers and
+recovery are verified. Acceptance is blocked while the root cause or competing
+paths remain. Record the evidence, replacement boundary and removal in the owning
+issue. This requirement does not authorize deleting protected data, another
+writer's work or migration history required by persistent environments. A localized
+defect that does not require structural replacement must still be corrected at
+its root.
 Verify the integrated journey across affected applications and record the
 result at the owning issue. Keep acceptance open for unresolved gaps.
 Continue independent work if correction is blocked.

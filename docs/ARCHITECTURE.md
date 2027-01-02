@@ -55,6 +55,9 @@ Do not maintain competing rules, write paths or engines for the same
 responsibility. Do not extend a responsibility over a proven structural defect.
 If the existing structure prevents a correct implementation, rebuild the
 affected responsibility at its canonical owner before adding dependent behavior.
+For proven structural catastrophes, replacement and removal of the superseded
+implementation are mandatory under the [structural correction procedure](DEVELOPMENT.md#defects-evidence-and-continuous-improvement).
+Do not retain the root cause through patches or bypass layers.
 Preserve distinct domain rules and valid data. Verify affected consumers and recovery before
 retiring the old path. A necessary transition layer must have an owner, a
 documented compatibility need and a removal condition. Follow the
