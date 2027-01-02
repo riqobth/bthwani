@@ -6642,6 +6642,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/finance/shopping-payment-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorShoppingPaymentPolicy"];
+        put: operations["SetOperatorShoppingPaymentPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/finance/shopping-evidence/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ClearOperatorShoppingDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/shopping/requests": {
         parameters: {
             query?: never;
@@ -6716,6 +6748,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["IssueOperatorShoppingQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shopping/requests/{id}/pay-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PayCustomerShoppingBalance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17731,7 +17779,36 @@ export interface components {
         DeveloperDeliveryList: {
             items: components["schemas"]["DeveloperDelivery"][];
         };
+        ShoppingBalanceInput: {
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            amountMinor: number;
+        };
+        ShoppingPaymentPolicy: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            canPublish: boolean;
+        };
+        SetShoppingPaymentPolicyInput: {
+            /** Format: int64 */
+            revision: number;
+            initialBps: number;
+            /** Format: uuid */
+            requestId: string;
+        };
+        ShoppingClearingReceipt: {
+            /** Format: int64 */
+            evidenceId: number;
+            /** Format: int64 */
+            entryId: number;
+        };
         ShoppingQuote: {
+            /** Format: int64 */
+            initialMinor?: number;
+            /** Format: int64 */
+            paidMinor?: number;
             /** Format: int64 */
             revision: number;
             currency: string;
@@ -17756,6 +17833,10 @@ export interface components {
         AcceptShoppingQuoteInput: {
             /** Format: int64 */
             revision: number;
+            /** @enum {string} */
+            paymentMode: "split" | "full";
+            /** Format: int64 */
+            amountMinor: number;
             /** Format: int64 */
             quoteRevision: number;
         };
@@ -18118,7 +18199,7 @@ export interface components {
             /** Format: int64 */
             hubReceiptId: number;
             /** @enum {string} */
-            settlementState: "policy_required" | "not_delivered";
+            settlementState: "policy_required" | "not_delivered" | "clearing_recorded";
         };
         ShoppingFinanceEvidencePage: {
             items: components["schemas"]["ShoppingFinanceEvidence"][];
@@ -57364,6 +57445,170 @@ export interface operations {
             };
         };
     };
+    GetOperatorShoppingPaymentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current shopping payment policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingPaymentPolicy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Policy revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SetOperatorShoppingPaymentPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetShoppingPaymentPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping payment policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingPaymentPolicy"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Policy revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ClearOperatorShoppingDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Internal clearing receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingClearingReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Delivery or payment conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListOperatorShoppingRequests: {
         parameters: {
             query?: {
@@ -57675,6 +57920,67 @@ export interface operations {
             };
         };
     };
+    PayCustomerShoppingBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingBalanceInput"];
+            };
+        };
+        responses: {
+            /** @description Current shopping request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingRequestMutationResult"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient wallet balance */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment or revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AcceptCustomerShoppingQuote: {
         parameters: {
             query?: never;
@@ -57708,6 +58014,13 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Insufficient wallet balance */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };

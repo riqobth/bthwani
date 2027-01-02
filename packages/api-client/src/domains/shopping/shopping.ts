@@ -1,7 +1,7 @@
 import type {ClientContext} from '../../client-context';
 import type {Session} from '../identity/contracts';
 import type {components} from '../../generated/api.generated.ts';
-import {ServiceError} from '../../service-error';
+import {InsufficientWalletBalanceError,ServiceError} from '../../service-error';
 import {isNonNilUuid,isTimestamp,nonnegativeMinor,record,storeId,validCurrencyCode} from '../../validation/primitives';
 
 type Schemas=components['schemas'];
@@ -28,7 +28,8 @@ const bad=():never=>{throw new ServiceError(400)};
 const keys=(v:Record<string,unknown>,expected:string[])=>Object.keys(v).length===expected.length&&expected.every(k=>k in v);
 function quote(v:unknown,status=503):ShoppingQuote {
  const invalid=status===400?bad:fail;
- if(!record(v)||!keys(v,['revision','currency','productMinor','internationalShipMinor','dutiesFeesMinor','localDeliveryMinor','expiresAt','estimatedDeliveryAt'])||
+ if(!record(v)||!keys(v,['revision','currency','productMinor','internationalShipMinor','dutiesFeesMinor','localDeliveryMinor','expiresAt','estimatedDeliveryAt',...('initialMinor' in v?['initialMinor']:[]),...('paidMinor' in v?['paidMinor']:[])])||
+  ('initialMinor' in v && !storeId(v.initialMinor))||('paidMinor' in v && !nonnegativeMinor(v.paidMinor))||
   !storeId(v.revision)||!validCurrencyCode(v.currency)||!storeId(v.productMinor)||
   !nonnegativeMinor(v.internationalShipMinor)||!nonnegativeMinor(v.dutiesFeesMinor)||!nonnegativeMinor(v.localDeliveryMinor)||
   !isTimestamp(v.expiresAt)||(v.estimatedDeliveryAt!==null&&!isTimestamp(v.estimatedDeliveryAt))||
@@ -189,9 +190,17 @@ export function shoppingOperations({api,headers,writeHeaders,bounded}:ClientCont
    id(key);id(revision);
    return mutation(result(await api.POST('/shopping/requests/{id}/cancel',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:{revision}})),key,'cancelled',revision+1);
   }),
+  payShoppingBalance:(s:Session,key:number,b:{revision:number;amountMinor:number})=>bounded(async signal=>{
+   id(key);id(b.revision);id(b.amountMinor);
+   const r=await api.POST('/shopping/requests/{id}/pay-balance',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b});
+   if(r.response.status===402)throw new InsufficientWalletBalanceError();
+   return mutation(result(r),key,'received_hub',b.revision+1);
+  }),
   acceptShoppingQuote:(s:Session,key:number,b:AcceptShoppingQuoteInput)=>bounded(async signal=>{
    id(key);id(b.revision);id(b.quoteRevision);
-   return mutation(result(await api.POST('/shopping/requests/{id}/accept-quote',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b})),key,'accepted',b.revision+1);
+   const r=await api.POST('/shopping/requests/{id}/accept-quote',{signal,headers:writeHeaders(s),params:{path:{id:key}},body:b});
+   if(r.response.status===402)throw new InsufficientWalletBalanceError();
+   return mutation(result(r),key,'accepted',b.revision+1);
   }),
   issueShoppingQuote:(s:Session,key:number,b:IssueShoppingQuoteInput)=>bounded(async signal=>{
    id(key);id(b.revision);quote(b.quote,400);if(!b.quote.estimatedDeliveryAt)bad();

@@ -39,6 +39,34 @@ func (q *Queries) AcceptQuote(ctx context.Context, arg AcceptQuoteParams) (int64
 	return next_revision, err
 }
 
+const acceptShoppingQuotePayment = `-- name: AcceptShoppingQuotePayment :one
+SELECT finance.accept_shopping_quote($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::text,$6::bigint)::bigint AS revision
+`
+
+type AcceptShoppingQuotePaymentParams struct {
+	Subject       pgtype.UUID
+	RequestID     int64
+	Revision      int64
+	QuoteRevision int64
+	Mode          string
+	Amount        int64
+}
+
+func (q *Queries) AcceptShoppingQuotePayment(ctx context.Context, arg AcceptShoppingQuotePaymentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, acceptShoppingQuotePayment,
+		arg.Subject,
+		arg.RequestID,
+		arg.Revision,
+		arg.QuoteRevision,
+		arg.Mode,
+		arg.Amount,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const attachDestination = `-- name: AttachDestination :one
 SELECT shopping.attach_destination(
     $1::uuid,
@@ -502,6 +530,30 @@ func (q *Queries) OperatorPurchase(ctx context.Context, arg OperatorPurchasePara
 	var row_json []byte
 	err := row.Scan(&row_json)
 	return row_json, err
+}
+
+const payShoppingBalance = `-- name: PayShoppingBalance :one
+SELECT finance.pay_shopping_balance($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::bigint AS revision
+`
+
+type PayShoppingBalanceParams struct {
+	Subject   pgtype.UUID
+	RequestID int64
+	Revision  int64
+	Amount    int64
+}
+
+func (q *Queries) PayShoppingBalance(ctx context.Context, arg PayShoppingBalanceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, payShoppingBalance,
+		arg.Subject,
+		arg.RequestID,
+		arg.Revision,
+		arg.Amount,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const recordHubReceipt = `-- name: RecordHubReceipt :one

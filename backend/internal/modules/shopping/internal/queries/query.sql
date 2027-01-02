@@ -173,3 +173,11 @@ SELECT shopping.save_site(
     sqlc.arg(domain)::text,
     sqlc.arg(enabled)::boolean
 )::jsonb AS site;
+
+-- name: AcceptShoppingQuotePayment :one
+SELECT finance.accept_shopping_quote(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::bigint,
+ sqlc.arg(revision)::bigint,sqlc.arg(quote_revision)::bigint,sqlc.arg(mode)::text,sqlc.arg(amount)::bigint)::bigint AS revision;
+
+-- name: PayShoppingBalance :one
+SELECT finance.pay_shopping_balance(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::bigint,
+ sqlc.arg(revision)::bigint,sqlc.arg(amount)::bigint)::bigint AS revision;

@@ -32,6 +32,10 @@ func (s *Shopping) AcceptCustomerShoppingQuote(w http.ResponseWriter, r *http.Re
 	s.handler.HandleQuote(w, r, id, false)
 }
 
+func (s *Shopping) PayCustomerShoppingBalance(w http.ResponseWriter, r *http.Request, id int64) {
+	s.handler.HandlePayBalance(w, r, id)
+}
+
 func (s *Shopping) AttachCustomerShoppingDestination(w http.ResponseWriter, r *http.Request, id int64) {
 	s.handler.HandleAttachDestination(w, r, id)
 }

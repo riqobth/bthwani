@@ -198,13 +198,14 @@ func (s *Store) IssueQuote(ctx context.Context, subject uuid.UUID, requestID, ex
 	})
 }
 
-func (s *Store) AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error) {
-	return s.queries.AcceptQuote(ctx, queries.AcceptQuoteParams{
-		Subject:             pgUUID(subject),
-		TargetRequestID:     requestID,
-		ExpectedRevision:    expectedRevision,
-		TargetQuoteRevision: quoteRevision,
-	})
+func (s *Store) AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, revision, quoteRevision int64, mode string, amount int64) (int64, error) {
+	return s.queries.AcceptShoppingQuotePayment(ctx, queries.AcceptShoppingQuotePaymentParams{
+		Subject: pgUUID(subject), RequestID: requestID, Revision: revision, QuoteRevision: quoteRevision, Mode: mode, Amount: amount})
+}
+
+func (s *Store) PayBalance(ctx context.Context, subject uuid.UUID, requestID, revision, amount int64) (int64, error) {
+	return s.queries.PayShoppingBalance(ctx, queries.PayShoppingBalanceParams{
+		Subject: pgUUID(subject), RequestID: requestID, Revision: revision, Amount: amount})
 }
 
 func (s *Store) CreateRequestForSite(ctx context.Context, subject, key uuid.UUID, productURL, optionsText string, quantity int64, destination DestinationInput, site int64) (RequestResult, error) {

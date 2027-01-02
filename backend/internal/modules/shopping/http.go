@@ -54,7 +54,8 @@ type Writer interface {
 	AttachDestination(ctx context.Context, subject uuid.UUID, id, revision int64, destination DestinationInput) (int64, error)
 	CancelRequest(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64) (int64, error)
 	IssueQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision int64, q Quote) (int64, error)
-	AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64) (int64, error)
+	AcceptQuote(ctx context.Context, subject uuid.UUID, requestID, expectedRevision, quoteRevision int64, mode string, amount int64) (int64, error)
+	PayBalance(ctx context.Context, subject uuid.UUID, requestID, revision, amount int64) (int64, error)
 	BeginPurchase(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID) (int64, error)
 	RecordPurchaseOutcome(ctx context.Context, subject uuid.UUID, id, revision int64, command uuid.UUID, outcome PurchaseOutcome, ref, diagnostic *string) (int64, error)
 	RecordHubReceipt(ctx context.Context, subject uuid.UUID, id, revision int64, note string) (int64, error)
@@ -85,7 +86,9 @@ func (h *Handler) WithOperator(require func(http.ResponseWriter, *http.Request) 
 
 func writeFailure(w http.ResponseWriter, err error) {
 	code, ok := httpapi.PGErrorCode(err)
-	if errors.Is(err, ErrConflict) || (ok && (code == "PT409" || code == "40001")) {
+	if ok && code == "PT402" {
+		httpapi.WriteJSON(w, 402, httpapi.Error{Code: httpapi.ErrorCodeInsufficientWalletBalance})
+	} else if errors.Is(err, ErrConflict) || (ok && (code == "PT409" || code == "40001")) {
 		http.Error(w, "conflict", http.StatusConflict)
 	} else if ok && code == "22023" {
 		http.Error(w, "invalid request", http.StatusBadRequest)
@@ -161,9 +164,11 @@ func (h *Handler) HandleQuote(w http.ResponseWriter, r *http.Request, id int64, 
 		return
 	}
 	var input struct {
-		Revision      int64 `json:"revision"`
-		QuoteRevision int64 `json:"quoteRevision"`
-		Quote         Quote `json:"quote"`
+		Revision      int64  `json:"revision"`
+		QuoteRevision int64  `json:"quoteRevision"`
+		PaymentMode   string `json:"paymentMode"`
+		AmountMinor   int64  `json:"amountMinor"`
+		Quote         Quote  `json:"quote"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input); err != nil ||
 		input.Revision < 1 || input.Revision > 9007199254740991 {
@@ -182,11 +187,11 @@ func (h *Handler) HandleQuote(w http.ResponseWriter, r *http.Request, id int64, 
 		revision, err = h.writer.IssueQuote(r.Context(), subject, id, input.Revision, input.Quote)
 		state = StateQuoted
 	} else {
-		if input.QuoteRevision < 1 || input.QuoteRevision > 9007199254740991 {
+		if input.QuoteRevision < 1 || input.QuoteRevision > 9007199254740991 || input.AmountMinor < 1 || input.AmountMinor > 9007199254740991 || (input.PaymentMode != "split" && input.PaymentMode != "full") {
 			http.Error(w, "invalid quote revision", http.StatusBadRequest)
 			return
 		}
-		revision, err = h.writer.AcceptQuote(r.Context(), subject, id, input.Revision, input.QuoteRevision)
+		revision, err = h.writer.AcceptQuote(r.Context(), subject, id, input.Revision, input.QuoteRevision, input.PaymentMode, input.AmountMinor)
 	}
 	if err != nil {
 		writeFailure(w, err)

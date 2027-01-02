@@ -24,3 +24,24 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
+
+-- The local Operator can publish synthetic payment policies.
+INSERT INTO finance.shopping_policy_publishers(person_id,enabled) VALUES(5,true)
+ ON CONFLICT(person_id) DO NOTHING;
+INSERT INTO finance.shopping_settlement_approvers(person_id,enabled) VALUES(5,true)
+ ON CONFLICT(person_id) DO NOTHING;
+
+-- Synthetic wallet funding for the Customer shopping journey.
+DO $$
+DECLARE op uuid; wallet uuid:='00000000-0000-4000-8000-00000000e200'; receipt jsonb;
+BEGIN
+ SELECT provider_subject INTO STRICT op FROM identity.identity_links WHERE person_id=5;
+ INSERT INTO finance.synthetic_wallet_bindings(provider,wallet_ref,role,person_id,merchant_id)
+ VALUES('synthetic-a',wallet,'customer',1,NULL) ON CONFLICT DO NOTHING;
+ IF NOT EXISTS(SELECT FROM finance.synthetic_wallet_bindings WHERE provider='synthetic-a'
+  AND wallet_ref=wallet AND role='customer' AND person_id=1 AND merchant_id IS NULL)
+ THEN RAISE EXCEPTION 'Conflicting synthetic shopping wallet'; END IF;
+ receipt:=finance.reconcile_synthetic_topup(op,'synthetic-a','00000000-0000-4000-8000-00000000e201',
+  wallet,'confirmed','YER',20000,0,20000);
+ IF receipt->>'status' IS DISTINCT FROM 'confirmed' THEN RAISE EXCEPTION 'Shopping demo funding failed'; END IF;
+END $$;

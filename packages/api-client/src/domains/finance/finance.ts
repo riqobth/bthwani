@@ -47,7 +47,34 @@ function validWalletReview(body:SyntheticWalletChangeReview & {requestId:string}
 }
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
+  function shoppingPolicy(v:unknown) {
+    if(!v||typeof v!=='object')throw new ServiceError(503);
+    const p=v as {revision:number;initialBps:number;canPublish:boolean};
+    if(!storeId(p.revision)||!Number.isInteger(p.initialBps)||p.initialBps<1||p.initialBps>10000||typeof p.canPublish!=='boolean')
+      throw new ServiceError(503);
+    return p;
+  }
   return {
+    operatorShoppingPaymentPolicy:(s:Session)=>bounded(async signal=>{
+      const r=await api.GET('/operator/finance/shopping-payment-policy',{signal,headers:headers(s)});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return shoppingPolicy(r.data);
+    }),
+    setShoppingPaymentPolicy:(s:Session,body:{revision:number;initialBps:number;requestId:string})=>bounded(async signal=>{
+      if(!storeId(body.revision)||!Number.isInteger(body.initialBps)||body.initialBps<1||body.initialBps>10000||!isNonNilUuid(body.requestId))
+        throw new ServiceError(400);
+      const r=await api.PUT('/operator/finance/shopping-payment-policy',{signal,headers:writeHeaders(s),body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return shoppingPolicy(r.data);
+    }),
+    clearShoppingDelivery:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.POST('/operator/finance/shopping-evidence/{id}/clear',{signal,headers:writeHeaders(s),params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const receipt=r.data;
+      if(!receipt||receipt.evidenceId!==id||!storeId(receipt.entryId))throw new ServiceError(503);
+      return receipt;
+    }),
     operatorShoppingFinanceEvidence:(s:Session,before?:number,state?:'policy_required')=>bounded(async signal=>{
       if((before!==undefined&&!storeId(before))||(state!==undefined&&state!=='policy_required'))throw new ServiceError(400);
       const r=await api.GET('/operator/finance/shopping-evidence',{

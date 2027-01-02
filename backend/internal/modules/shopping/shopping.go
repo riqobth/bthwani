@@ -14,18 +14,18 @@ import (
 type State string
 
 const (
-	StateDraft                   State = "draft"
-	StateQuoted                  State = "quoted"
-	StateAccepted                State = "accepted"
-	StatePurchasing              State = "purchasing"
-	StatePurchaseUnknown         State = "purchase_unknown"
-	StatePurchased               State = "purchased"
-	StateReceivedHub             State = "received_hub"
-	StateGroupedAssigned         State = "grouped_assigned"
-	StateDelivered               State = "delivered"
-	StateDeliveryUnverified      State = "delivery_unverified"
-	StateGroupUnverified         State = "group_assignment_unverified"
-	StateCancelled               State = "cancelled"
+	StateDraft              State = "draft"
+	StateQuoted             State = "quoted"
+	StateAccepted           State = "accepted"
+	StatePurchasing         State = "purchasing"
+	StatePurchaseUnknown    State = "purchase_unknown"
+	StatePurchased          State = "purchased"
+	StateReceivedHub        State = "received_hub"
+	StateGroupedAssigned    State = "grouped_assigned"
+	StateDelivered          State = "delivered"
+	StateDeliveryUnverified State = "delivery_unverified"
+	StateGroupUnverified    State = "group_assignment_unverified"
+	StateCancelled          State = "cancelled"
 )
 
 type PurchaseOutcome string
@@ -44,6 +44,8 @@ var (
 
 // Quote captures an immutable itemized price offer for a shopping request.
 type Quote struct {
+	InitialMinor           int64      `json:"initialMinor,omitempty"`
+	PaidMinor              int64      `json:"paidMinor"`
 	Revision               int64      `json:"revision"`
 	Currency               string     `json:"currency"`
 	ProductMinor           int64      `json:"productMinor"`

@@ -393,6 +393,22 @@ func (q *Queries) ClaimGiftCreditInvitation(ctx context.Context, arg ClaimGiftCr
 	return result, err
 }
 
+const clearShoppingDelivery = `-- name: ClearShoppingDelivery :one
+SELECT finance.clear_shopping_delivery($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type ClearShoppingDeliveryParams struct {
+	Subject  pgtype.UUID
+	Evidence int64
+}
+
+func (q *Queries) ClearShoppingDelivery(ctx context.Context, arg ClearShoppingDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, clearShoppingDelivery, arg.Subject, arg.Evidence)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const consentDeliveryFunding = `-- name: ConsentDeliveryFunding :one
 SELECT finance.consent_delivery_funding($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -1713,6 +1729,30 @@ func (q *Queries) ProposePlatformOffer(ctx context.Context, arg ProposePlatformO
 	return result, err
 }
 
+const publishShoppingPaymentPolicy = `-- name: PublishShoppingPaymentPolicy :one
+SELECT finance.publish_shopping_policy($1::uuid,$2::bigint,
+ $3::integer,$4::uuid)::jsonb AS policy
+`
+
+type PublishShoppingPaymentPolicyParams struct {
+	Subject  pgtype.UUID
+	Expected int64
+	Bps      int32
+	Key      pgtype.UUID
+}
+
+func (q *Queries) PublishShoppingPaymentPolicy(ctx context.Context, arg PublishShoppingPaymentPolicyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publishShoppingPaymentPolicy,
+		arg.Subject,
+		arg.Expected,
+		arg.Bps,
+		arg.Key,
+	)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
+}
+
 const readActiveOrderPayment = `-- name: ReadActiveOrderPayment :one
 SELECT finance.read_active_order_payment($1::uuid, $2::bigint,
  $3::uuid)::bigint AS entry_id
@@ -1898,6 +1938,17 @@ func (q *Queries) ReadReturnPaymentEvidenceWithCoupons(ctx context.Context, arg 
 	var page []byte
 	err := row.Scan(&page)
 	return page, err
+}
+
+const readShoppingPaymentPolicy = `-- name: ReadShoppingPaymentPolicy :one
+SELECT finance.shopping_policy($1::uuid)::jsonb AS policy
+`
+
+func (q *Queries) ReadShoppingPaymentPolicy(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readShoppingPaymentPolicy, subject)
+	var policy []byte
+	err := row.Scan(&policy)
+	return policy, err
 }
 
 const reconcileSyntheticTopup = `-- name: ReconcileSyntheticTopup :one

@@ -18,7 +18,7 @@ export function parseShoppingFinanceEvidence(value:unknown,before?:number,state?
    !isTimestamp(item.occurredAt)||!validCurrencyCode(item.currency)||!storeId(item.productMinor)||
    ![item.internationalShipMinor,item.dutiesFeesMinor,item.localDeliveryMinor].every(nonnegativeMinor)||
    (state==='policy_required'&&item.settlementState!=='policy_required')||
-   !((item.outcome==='delivered'&&item.settlementState==='policy_required')||
+   !((item.outcome==='delivered'&&['policy_required','clearing_recorded'].includes(String(item.settlementState)))||
      (item.outcome==='returned'&&item.settlementState==='not_delivered')))return fail();
   let total=item.productMinor;
   for(const amount of [item.internationalShipMinor,item.dutiesFeesMinor,item.localDeliveryMinor]){

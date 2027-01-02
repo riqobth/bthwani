@@ -427,6 +427,9 @@ export function PolicyCenterPanel(props: Props) {
     <Typography.Text type="secondary">تظهر معلومات السريان وسجل التعديلات عند إتاحتها من القسم المسؤول.</Typography.Text>
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}><AppearanceReference {...props} refresh={refresh}/></Col>
+      <Col xs={24} xl={12}><Card title="دفعات التسوق العالمي" extra={<Tag>المالية</Tag>}>
+        <OwnerLink to={operatorDestination('ledger')}>فتح سياسة الدفعات في دفتر الأستاذ</OwnerLink>
+      </Card></Col>
       <Col xs={24} xl={12}><CommissionReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><SyntheticDeliveryFundingReference {...props} refresh={refresh}/></Col>
       <Col xs={24} xl={12}><DeliveryFundingReference {...props} refresh={refresh}/></Col>

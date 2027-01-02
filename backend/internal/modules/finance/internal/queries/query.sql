@@ -514,3 +514,13 @@ SELECT finance.operator_synthetic_delivery_budget(sqlc.arg(subject)::uuid);
 -- name: SetOperatorSyntheticDeliveryFunding :one
 SELECT finance.set_synthetic_delivery_budget(sqlc.arg(subject)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(expected)::integer,sqlc.arg(cap)::bigint);
+
+-- name: ReadShoppingPaymentPolicy :one
+SELECT finance.shopping_policy(sqlc.arg(subject)::uuid)::jsonb AS policy;
+
+-- name: PublishShoppingPaymentPolicy :one
+SELECT finance.publish_shopping_policy(sqlc.arg(subject)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(bps)::integer,sqlc.arg(key)::uuid)::jsonb AS policy;
+
+-- name: ClearShoppingDelivery :one
+SELECT finance.clear_shopping_delivery(sqlc.arg(subject)::uuid,sqlc.arg(evidence)::bigint)::jsonb AS receipt;

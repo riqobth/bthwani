@@ -23,6 +23,13 @@ export function ShoppingFinanceEvidencePanel({client,session,active,evidenceId,f
  const [read,setRead]=useState<{client:typeof client;session:Session;cursor?:number;page:ShoppingFinanceEvidencePage;at:string}>();
  const [error,setError]=useState(false),[loading,setLoading]=useState(false);
  const generation=useRef(0);
+ const [clearing,setClearing]=useState<number>();
+ async function clear(id:number){
+  const current=capture();setClearing(id);setError(false);
+  try{await client.clearShoppingDelivery(session,id);if(current())await load()}
+  catch(e){if(current()){handle(e);await load();setError(true)}}
+  finally{if(current())setClearing(undefined)}
+ }
  const load=useCallback(async()=>{
   const current=capture(),n=++generation.current;
   setLoading(true);setError(false);
@@ -51,11 +58,13 @@ export function ShoppingFinanceEvidencePanel({client,session,active,evidenceId,f
     <Divider/>
     <Space orientation="vertical">
      <Typography.Text strong>{'دليل '+i.evidenceId+' · طلب '+i.requestId+' · '+(i.outcome==='delivered'?'تسليم مؤكد':'عاد إلى المركز')}</Typography.Text>
-     <Typography.Text>{i.settlementState==='policy_required'?'التسوية تنتظر سياسة مالية معتمدة':'لم يُسلّم في هذه المحاولة؛ لا تُستنتج تسوية من الإرجاع'}</Typography.Text>
+     <Typography.Text>{i.settlementState==='policy_required'?'بانتظار الترحيل إلى المقاصة':i.settlementState==='clearing_recorded'?'رُحّل المبلغ إلى المقاصة':'لم يُسلّم في هذه المحاولة؛ لا تُستنتج تسوية من الإرجاع'}</Typography.Text>
      <Typography.Text type="secondary">{'عرض '+i.quoteRevision+' · مجموعة '+i.groupId+' · محاولة شراء '+i.purchaseAttemptId+' · استلام '+i.hubReceiptId}</Typography.Text>
      <Typography.Text>{'المنتج '+formatMoney(i.productMinor,i.currency)+' · الشحن الدولي '+formatMoney(i.internationalShipMinor,i.currency)}</Typography.Text>
      <Typography.Text>{'الرسوم '+formatMoney(i.dutiesFeesMinor,i.currency)+' · التوصيل المحلي '+formatMoney(i.localDeliveryMinor,i.currency)}</Typography.Text>
      <Typography.Text type="secondary">{formatProductDateTime(i.occurredAt)}</Typography.Text>
+     {i.settlementState==='policy_required'?<Button loading={clearing===i.evidenceId} disabled={clearing!==undefined}
+      onClick={()=>void clear(i.evidenceId)}>ترحيل دفعات الطلب إلى المقاصة</Button>:null}
     </Space>
    </div>)}
    <Space wrap>
