@@ -5,7 +5,8 @@ import Feather from "@expo/vector-icons/Feather";
 import { useDesignTheme } from "@bthwani/ui/theme";
 import { radii, spacing } from "@bthwani/design-system";
 import { uuid } from "expo";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { CustomerOrderTabs } from "../orders/CustomerOrderTabs";
 import {
   formatMoney,
   ServiceError,
@@ -256,7 +257,8 @@ export function CustomerReservationsContent({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [cancelId, setCancelId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<"offers" | "bookings">("offers");
+  const { tab: routeTab } = useLocalSearchParams<{ tab?: string }>();
+  const bookingsView = routeTab === "bookings";
   const [detailTab, setDetailTab] = useState<"book" | "details">("book");
   const [dealsOnly, setDealsOnly] = useState(false);
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
@@ -639,7 +641,7 @@ export function CustomerReservationsContent({
         );
   return (
     <Stack gap="lg">
-      {!selected&&!openingBannerOffer&&banners.length?<HomeDiscoveryBannerRail banners={banners} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
+      {!selected&&!bookingsView&&!openingBannerOffer&&banners.length?<HomeDiscoveryBannerRail banners={banners} imageUri={(id,digest)=>client.publicBannerImageUri(id,digest,'reservations')}
        onOpen={banner=>{
         if(banner.destination.kind==='reservation_offer'&&banner.destination.offerId&&banner.destination.storeId){
           void openReservationBannerOffer(banner.destination.storeId,banner.destination.offerId);
@@ -661,7 +663,24 @@ export function CustomerReservationsContent({
           <SectionTitle>العروض والحجوزات</SectionTitle>
         </Stack>
       )}
-      {notice ? <Banner tone="success">{notice}</Banner> : null}
+      {bookingsView && !selected ? (
+        <Stack gap="md">
+          <SectionTitle>طلباتي</SectionTitle>
+          <CustomerOrderTabs active="bookings" disabled={busy} />
+        </Stack>
+      ) : null}
+      {notice ? (
+        <Banner tone="success">
+          <Stack gap="xs">
+            <Body>{notice}</Body>
+            {!bookingsView && session ? (
+              <Button compact variant="secondary" onPress={() => router.replace({ pathname: "/", params: { reservations: "1", tab: "bookings" } })}>
+                عرض حجوزاتي في طلباتي
+              </Button>
+            ) : null}
+          </Stack>
+        </Banner>
+      ) : null}
       {error ? <Banner tone="warning">{error}</Banner> : null}
       {hasPendingRetry && session ? (
         <Banner tone="warning">
@@ -1006,29 +1025,9 @@ export function CustomerReservationsContent({
             العودة إلى العروض
           </Button>
         </Card>
-      ) : (
+      ) : !bookingsView ? (
         <Stack gap="md">
-          <Row gap="xs">
-            <Button
-              flex={1}
-              compact
-              selected={activeTab === "offers"}
-              variant={activeTab === "offers" ? "tonal" : "secondary"}
-              onPress={() => setActiveTab("offers")}
-            >
-              العروض المتاحة
-            </Button>
-            <Button
-              flex={1}
-              compact
-              selected={activeTab === "bookings"}
-              variant={activeTab === "bookings" ? "tonal" : "secondary"}
-              onPress={() => setActiveTab("bookings")}
-            >
-              {`حجوزاتي${reservations && reservations.length > 0 ? ` (${reservations.length})` : ""}`}
-            </Button>
-          </Row>
-          {activeTab === "offers" ? <>
+          <>
           <Stack gap="xs">
             {appliedSearch || categoryId !== null ? (
               <Row gap="xs" alignItems="center" justifyContent="space-between">
@@ -1234,7 +1233,7 @@ export function CustomerReservationsContent({
           {offers !== null && offers.length === 0 ? (
             <Button compact variant="secondary" disabled={busy} onPress={() => void refresh()}>تحديث العروض</Button>
           ) : null}
-          </> : null}
+          </>
           {allCategoriesOpen && categories ? (
             <Modal visible transparent animationType="fade" onRequestClose={() => setAllCategoriesOpen(false)}>
               <View style={{ flex: 1, justifyContent: "center", padding: spacing.lg, backgroundColor: theme.overlay }}>
@@ -1269,8 +1268,8 @@ export function CustomerReservationsContent({
             </Modal>
           ) : null}
         </Stack>
-      )}
-      {!selected && activeTab === "bookings" ? (session ? (
+      ) : null}
+      {!selected && bookingsView ? (session ? (
         <Stack gap="md">
           <SectionTitle>حجوزاتي</SectionTitle>
           {orderedReservations === null ? (
