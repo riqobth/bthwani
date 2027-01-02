@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import {useEffect,useState,type ComponentProps} from 'react';
+import {useEffect,useState} from 'react';
 import {AppState,Pressable,ScrollView,useWindowDimensions,View} from 'react-native';
 import {controlMetrics,elevation,radii,spacing} from '@bthwani/design-system';
 import {ServiceError} from '@bthwani/api-client';
@@ -199,17 +199,6 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
    ];
    const readyScore=Math.round((checks.filter(c=>c.ok).length/checks.length)*100);
    const share=(n:number)=>totalFlowCount>0?Math.round((n/totalFlowCount)*100):0;
-   const quickTiles:{key:string;label:string;icon:ComponentProps<typeof Feather>['name'];badge?:number;warn?:boolean;onPress:()=>void}[]=[
-    {key:'orders',label:'الطلبات',icon:'clipboard',badge:pendingCount>0?pendingCount:undefined,onPress:onOrders},
-    {key:'catalog',label:'المنتجات',icon:'box',onPress:()=>openCatalog(null)},
-    {key:'promotions',label:'العروض',icon:'tag',onPress:()=>{if(onNavigateSection)onNavigateSection('promotions');else openCatalog(null)}},
-    {key:'stock',label:'المخزون',icon:'layers',warn:!!(stockReview&&stockReview.empty>0),onPress:()=>openCatalog(stockReview?.empty?'empty':stockReview?.low?'low':null)},
-    {key:'appearance',label:'المظهر',icon:'layout',onPress:()=>openSettings('appearance')},
-    {key:'reports',label:'التقارير',icon:'bar-chart-2',onPress:()=>setShowDetails(true)},
-    {key:'delivery',label:'التوصيل',icon:'truck',onPress:()=>openSettings('delivery')},
-    {key:'finance',label:'المالية',icon:'credit-card',onPress:()=>{if(onNavigateSection)onNavigateSection('finance');else openSettings('details')}},
-    {key:'staff',label:'الموظفون',icon:'users',onPress:()=>{if(onNavigateSection)onNavigateSection('staff');else openSettings('details')}},
-   ];
    if(!wide){
     const cardW=Math.max(256,Math.min(340,windowWidth-spacing.lg*2));
     const snapStep=cardW+spacing.sm;
@@ -298,20 +287,6 @@ export function MerchantOverview({wide,orders,summary,attentionRevision,onRefres
       <Row justifyContent="center" gap="xs">
        {[0,1,2].map(dot=><View key={dot} style={{width:slide===dot?18:6,height:6,borderRadius:3,backgroundColor:slide===dot?t.action:t.border}}/>)}
       </Row>
-     </Stack>
-     <Stack gap="sm">
-      {[0,3,6].map(start=><Row key={start} gap="sm">
-       {quickTiles.slice(start,start+3).map(tile=><Pressable key={tile.key} accessibilityRole="button" accessibilityLabel={tile.label} disabled={busy} onPress={tile.onPress}
-        style={({pressed})=>({flex:1,minHeight:76,paddingVertical:spacing.sm,paddingHorizontal:spacing.xs,
-         borderRadius:radii.card,borderWidth:1,borderColor:t.border,backgroundColor:pressed?t.tint:t.surface,
-         alignItems:'center',justifyContent:'center',gap:spacing.xs,...elevation.card})}>
-        {tile.badge?<View style={{position:'absolute',top:6,start:6,minWidth:18,height:18,borderRadius:9,paddingHorizontal:4,backgroundColor:t.action,alignItems:'center',justifyContent:'center'}}>
-         <Body size="caption" color="onAction" emphasis="strong">{tile.badge}</Body>
-        </View>:tile.warn?<View style={{position:'absolute',top:8,start:8,width:8,height:8,borderRadius:4,backgroundColor:t.danger}}/>:null}
-        <Feather name={tile.icon} size={20} color={t.text} accessible={false}/>
-        <Body size="caption" emphasis="strong">{tile.label}</Body>
-       </Pressable>)}
-      </Row>)}
      </Stack>
      <StoreOrderAttentionPanel client={client} session={session} storeId={storeId}
       revision={attentionRevision} active busy={busy} onLookup={onOrder}/>
