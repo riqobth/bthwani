@@ -579,7 +579,8 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
    </Stack>
    <Stack gap="sm" padding="sm" borderTopWidth={1} borderColor="border" testID="checkout-payment-section">
    <ItemTitle>طريقة الدفع</ItemTitle>
-   {!requiresPickup&&availableMode==='choice'?<Stack gap="xs" flexDirection={compactPaymentChoices?'row':'column'} testID="checkout-payment-options">
+   {!requiresPickup&&availableMode==='choice'?<>
+    <Stack gap="xs" flexDirection={compactPaymentChoices?'row':'column'} testID="checkout-payment-options">
     {([
      ['wallet','المحفظة','المحفظة'],['cash','الدفع نقدًا عند الاستلام','كاش'],['mixed','المحفظة والنقد','مختلط']
     ] as const).map(([mode,label,shortLabel])=>{
@@ -588,8 +589,9 @@ export function CartReview({discountRevision=0,fixedItems=false,onRefreshOffers,
      return <PaymentMethodChoice key={mode} label={label} shortLabel={shortLabel} compact={compactPaymentChoices} selected={selected}
       disabled={disabled} onPress={()=>choosePayment(mode)}/>;
     })}
+    </Stack>
     {!platformDelivery?<Body size="caption" color="muted">يتوفر النقد والدفع المختلط حاليًا مع كابتن بثواني عند التوصيل.</Body>:null}
-   </Stack>:null}
+   </>:null}
    {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
     'failed' in currentAvailability?<Stack gap="xs">
      <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>

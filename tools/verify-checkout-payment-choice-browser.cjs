@@ -51,7 +51,16 @@ async function login(browser,role,host){
     if(!await options.isVisible())await invoice.click();
     await options.waitFor();
     if(mode==='wallet'){
+     await page.getByTestId('checkout-handover-choice').getByRole('button',{name:'الاستلام من المتجر',exact:true}).click();
+     await page.getByText(/يتوفر النقد والدفع المختلط حاليًا/).waitFor();
      assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+     const boxes=await options.getByRole('radio').evaluateAll(elements=>elements.map(el=>{
+      const r=el.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top};
+     }));
+     assert.equal(boxes.length,3);
+     assert.ok(boxes.every(b=>b.width>=70&&b.height<=80),'Payment choices must remain readable on pickup');
+     assert.ok(Math.max(...boxes.map(b=>b.top))-Math.min(...boxes.map(b=>b.top))<=2,'Payment choices must share a row');
+
      await page.addScriptTag({path:axe});
      const errors=await page.getByTestId('checkout-payment-section').evaluate(async el=>
       (await window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>v.id));
